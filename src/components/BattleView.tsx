@@ -1,0 +1,1801 @@
+import React, { useMemo, useState } from 'react';
+import {
+  AlertOctagon,
+  ArrowLeft,
+  ChevronRight,
+  Crown,
+  Dices,
+  EyeOff,
+  Flag,
+  Flame,
+  Heart,
+  Minus,
+  Package,
+  Play,
+  Plus,
+  RotateCcw,
+  Skull,
+  Sparkles,
+  Swords,
+  Zap,
+} from 'lucide-react';
+import { MISCAST_TABLE, MISFIRE_TABLE, SCENARIOS, UNDERDOG_BONUS_TABLE } from '../data/campaignAndScenarios';
+import { SKILLS, SPELL_LORES } from '../data/spellsAndSkills';
+import { ITEMS, WEAPON_TRAITS } from '../data/wargear';
+import type {
+  ActiveBattleState,
+  FighterBattleState,
+  RoundStep,
+  Warband,
+} from '../types/game';
+import {
+  calculateWarbandRating,
+  getEffectiveFighterKeywords,
+  getEffectiveStats,
+  getFighterDisplayMeleeWeapons,
+  getFighterDisplayRangedWeapon,
+  getTemplate,
+  rollD3,
+  rollD6,
+  uid,
+} from '../utils/rulesEngine';
+import { DicePromptModal, type DicePromptRequest } from './DicePromptModal';
+import { ModalDialog } from './ModalDialog';
+import type { InspectedRule } from './RuleInspectorModal';
+
+export interface FinishedBattlePayload {
+  result: 'win' | 'loss' | 'draw';
+  scenarioId: string;
+  scenarioName: string;
+  opponentName: string;
+  opponentRating: number;
+  myMarks: number;
+  opponentMarks: number;
+  takenDownFighterIds: string[];
+  enemiesTakenDownByFighter: Record<string, number>;
+  scenarioBonusXpByFighter: Record<string, number>;
+  treasuresClaimed: number;
+  underdogSilverBounty: boolean;
+  wonExplorationReroll: boolean;
+}
+
+interface BattleViewProps {
+  warband: Warband;
+  onUpdateWarband: (updater: (wb: Warband) => Warband) => void;
+  onFinishBattleToAftermath: (payload: FinishedBattlePayload) => void;
+  onInspectRule: (rule: InspectedRule) => void;
+}
+
+const ROUND_STEPS: { id: RoundStep; label: string }[] = [
+  { id: 'priority', label: '1. Priority' },
+  { id: 'start_of_round', label: '2. Start' },
+  { id: 'activations', label: '3. Activations' },
+  { id: 'end_of_round', label: '4. End Round' },
+  { id: 'flee_test', label: '5. Flee Test' },
+];
+
+export const BattleView: React.FC<BattleViewProps> = ({
+  warband,
+  onUpdateWarband,
+  onFinishBattleToAftermath,
+  onInspectRule,
+}) => {
+  const myRating = useMemo(() => calculateWarbandRating(warband), [warband]);
+  const previousRivals = useMemo(() => {
+    const map = new Map<string, number | undefined>();
+    for (const rec of warband.campaignLog) {
+      const clean = rec.opponentName.trim();
+      if (clean && !map.has(clean)) {
+        map.set(clean, rec.opponentRating);
+      }
+    }
+    return Array.from(map.entries()).map(([name, rating]) => ({ name, rating }));
+  }, [warband.campaignLog]);
+
+  const [opponentName, setOpponentName] = useState('Rival Warband');
+  const [opponentRating, setOpponentRating] = useState(myRating);
+  const [selectedScenarioId, setSelectedScenarioId] = useState(SCENARIOS[0].id);
+  const [selectedTwistIdx, setSelectedTwistIdx] = useState<number>(0);
+  const [underdogNotes, setUnderdogNotes] = useState<string[]>([]);
+
+  const [filterMode, setFilterMode] = useState<'all' | 'pending' | 'alive'>('all');
+  const [groupFilter, setGroupFilter] = useState<number | 'all'>('all');
+  const [showScenarioModal, setShowScenarioModal] = useState(false);
+  const [showEndBattleModal, setShowEndBattleModal] = useState(false);
+  const [endResult, setEndResult] = useState<'win' | 'loss' | 'draw'>('win');
+  const [treasuresClaimed, setTreasuresClaimed] = useState(0);
+  const [battleToast, setBattleToast] = useState<string | null>(null);
+  const [showSummonModal, setShowSummonModal] = useState(false);
+  const [dicePrompt, setDicePrompt] = useState<DicePromptRequest | null>(null);
+
+  const battle = warband.activeBattle;
+  const setupScenario = SCENARIOS.find((s) => s.id === selectedScenarioId) ?? SCENARIOS[0];
+
+  const ratingDiff = Math.abs(myRating - opponentRating);
+  const underdogSide: 'us' | 'opponent' | 'tie' =
+    myRating < opponentRating ? 'us' : opponentRating < myRating ? 'opponent' : 'tie';
+  const underdogRollCount = ratingDiff >= 100 ? Math.min(5, Math.floor(ratingDiff / 100)) : 0;
+
+  const rollRandomScenario = () => {
+    const r = rollD6();
+    if (r <= 5) {
+      setSelectedScenarioId(SCENARIOS[r - 1].id);
+      setSelectedTwistIdx(0);
+    } else {
+      const sub = rollD6();
+      setSelectedScenarioId(sub <= 3 ? SCENARIOS[5].id : SCENARIOS[6].id);
+      setSelectedTwistIdx(0);
+    }
+  };
+
+  const rollRandomTwist = () => {
+    const sc = setupScenario;
+    const roll = sc.twistDie === 'd3' ? rollD3() : rollD6();
+    setSelectedTwistIdx(Math.min(sc.twists.length - 1, roll - 1));
+  };
+
+  const rollUnderdogBonuses = () => {
+    if (underdogRollCount === 0) return;
+    setDicePrompt({
+      title: `Underdog Bonus (${underdogRollCount}× d6)`,
+      subtitle: 'Roll physical dice or in the app. Duplicate numbers are discarded.',
+      mode: underdogRollCount > 1 ? 'multi_d6' : 'd6',
+      diceCount: underdogRollCount,
+      describe: (vals) =>
+        vals
+          .map((r, i) => {
+            const dup = vals.indexOf(r) !== i;
+            const entry = UNDERDOG_BONUS_TABLE.find((u) => u.roll === String(r));
+            return dup ? `Die ${i + 1} (${r}): Duplicate` : `Die ${i + 1} (${r}): ${entry?.name}`;
+          })
+          .join(' · '),
+      onConfirm: (vals) => {
+        const seen = new Set<number>();
+        const results: string[] = [];
+        vals.forEach((r, i) => {
+          if (seen.has(r)) {
+            results.push(`Die ${i + 1}: ${r} (Duplicate — discarded)`);
+          } else {
+            seen.add(r);
+            const entry = UNDERDOG_BONUS_TABLE.find((u) => u.roll === String(r));
+            results.push(`Die ${i + 1} (${r}): ${entry?.name} — ${entry?.description}`);
+          }
+        });
+        setUnderdogNotes(results);
+      },
+    });
+  };
+
+  const startBattle = () => {
+    const eligibleFighters = warband.fighters.filter((f) => f.missesNextBattles <= 0);
+    const numGroups = setupScenario.battleGroups;
+    const fighterStates: Record<string, FighterBattleState> = {};
+
+    eligibleFighters.forEach((f, idx) => {
+      const eff = getEffectiveStats(f);
+
+      const preparedSpellIds: string[] = [];
+      const engPoints = 0;
+
+      fighterStates[f.instanceId] = {
+        fighterId: f.instanceId,
+        currentLife: eff.life,
+        activatedThisRound: false,
+        surgeActivatedThisRound: false,
+        hidden: false,
+        poisoned: false,
+        drawnPower: false,
+        drainedMagic: false,
+        holdingTreasure: false,
+        escapedWithTreasure: false,
+        takenDown: false,
+        entwined: false,
+        disorientated: false,
+        weaponNeedsReload: false,
+        weaponClogged: false,
+        oneUseSpentIds: [],
+        preparedSpellIds,
+        engineeringPoints: engPoints,
+        witchfireTokens: 0,
+        transformed: false,
+        enemiesTakenDown: 0,
+        battleGroup: (idx % numGroups) + 1,
+      };
+    });
+
+    const newBattle: ActiveBattleState = {
+      id: uid('bat'),
+      startedAt: new Date().toISOString(),
+      scenarioId: setupScenario.id,
+      twistIndex: selectedTwistIdx,
+      round: 1,
+      roundStep: 'priority',
+      priorityHolder: null,
+      opponentName: opponentName.trim() || 'Rival Warband',
+      opponentRating,
+      underdog: underdogSide,
+      underdogBonusNotes: underdogNotes,
+      myVictoryMarks: 0,
+      opponentVictoryMarks: 0,
+      firstBloodAwarded: false,
+      fighterStates,
+      summonedFighters: [],
+      battleLog: [`Battle started: ${setupScenario.name} (${setupScenario.twists[selectedTwistIdx]?.name ?? ''})`],
+    };
+
+    onUpdateWarband((wb) => ({ ...wb, activeBattle: newBattle }));
+  };
+
+  const patchBattle = (fn: (b: ActiveBattleState) => ActiveBattleState) => {
+    onUpdateWarband((wb) => {
+      if (!wb.activeBattle) return wb;
+      return { ...wb, activeBattle: fn(wb.activeBattle) };
+    });
+  };
+
+  const patchFighterBattle = (
+    fighterId: string,
+    fn: (fs: FighterBattleState) => FighterBattleState
+  ) => {
+    patchBattle((b) => {
+      const current = b.fighterStates[fighterId];
+      if (!current) return b;
+      return {
+        ...b,
+        fighterStates: {
+          ...b.fighterStates,
+          [fighterId]: fn(current),
+        },
+      };
+    });
+  };
+
+  if (!battle) {
+    const unavailableCount = warband.fighters.filter((f) => f.missesNextBattles > 0).length;
+    return (
+      <div className="stack">
+        <section className="card">
+          <div className="row-between">
+            <h2>Prepare New Battle</h2>
+            <span className="badge badge-accent">Our WR: {myRating}</span>
+          </div>
+
+          {unavailableCount > 0 && (
+            <div className="badge badge-warning">
+              {unavailableCount} fighter(s) must miss this battle due to recovery/slumber.
+            </div>
+          )}
+
+          {previousRivals.length > 0 && (
+            <div className="field-group">
+              <label className="field-label" htmlFor="prev-rival-select">
+                Select Campaign Rival (or enter new below)
+              </label>
+              <select
+                id="prev-rival-select"
+                value={previousRivals.some((r) => r.name === opponentName) ? opponentName : ''}
+                onChange={(e) => {
+                  const val = e.target.value;
+                  setOpponentName(val);
+                }}
+              >
+                <option value="">— New Rival Warband —</option>
+                {previousRivals.map((r) => (
+                  <option key={r.name} value={r.name}>
+                    {r.name}
+                    {r.rating !== undefined ? ` (Last WR: ${r.rating})` : ''}
+                  </option>
+                ))}
+              </select>
+            </div>
+          )}
+
+          <div className="kpi-grid">
+            <div className="field-group">
+              <label className="field-label" htmlFor="opp-name">
+                Opponent
+              </label>
+              <input
+                id="opp-name"
+                type="text"
+                value={opponentName}
+                onChange={(e) => setOpponentName(e.target.value)}
+              />
+            </div>
+            <div className="field-group">
+              <label className="field-label" htmlFor="opp-wr">
+                Opponent Warband Rating
+              </label>
+              <input
+                id="opp-wr"
+                type="number"
+                min={0}
+                value={opponentRating}
+                onChange={(e) => setOpponentRating(Math.max(0, parseInt(e.target.value || '0', 10)))}
+              />
+            </div>
+          </div>
+
+          <div className="card-elevated">
+            <div className="row-between">
+              <strong>
+                Underdog:{' '}
+                {underdogSide === 'us'
+                  ? 'Our Warband'
+                  : underdogSide === 'opponent'
+                  ? 'Opponent'
+                  : 'Tie (Roll-off)'}
+              </strong>
+              <span className="badge">WR Difference: {ratingDiff}</span>
+            </div>
+            {underdogRollCount > 0 ? (
+              <div className="stack">
+                <div className="row-between">
+                  <span className="small muted">
+                    {underdogSide === 'us' ? 'We get' : 'Opponent gets'}{' '}
+                    <strong>{underdogRollCount}</strong> Underdog Bonus roll(s).
+                  </span>
+                  {underdogSide === 'us' && (
+                    <button type="button" className="btn btn-sm btn-gold" onClick={rollUnderdogBonuses}>
+                      <Dices size={14} aria-hidden="true" /> Roll Bonuses
+                    </button>
+                  )}
+                </div>
+                {underdogNotes.map((n, i) => (
+                  <div key={i} className="small">
+                    {n}
+                  </div>
+                ))}
+              </div>
+            ) : (
+              <span className="small muted">Difference &lt; 100 WR: no Underdog bonuses.</span>
+            )}
+          </div>
+
+          <div className="field-group">
+            <div className="row-between">
+              <label className="field-label" htmlFor="scen-select">
+                Scenario
+              </label>
+              <button type="button" className="btn btn-sm" onClick={rollRandomScenario}>
+                <Dices size={14} aria-hidden="true" /> Roll Scenario (d6)
+              </button>
+            </div>
+            <select
+              id="scen-select"
+              value={selectedScenarioId}
+              onChange={(e) => {
+                setSelectedScenarioId(e.target.value);
+                setSelectedTwistIdx(0);
+              }}
+            >
+              {SCENARIOS.map((sc) => (
+                <option key={sc.id} value={sc.id}>
+                  {sc.number}. {sc.name} ({sc.rollHint})
+                </option>
+              ))}
+            </select>
+          </div>
+
+          <div className="field-group">
+            <div className="row-between">
+              <label className="field-label" htmlFor="twist-select">
+                Twist ({setupScenario.twistDie})
+              </label>
+              <button type="button" className="btn btn-sm" onClick={rollRandomTwist}>
+                <Dices size={14} aria-hidden="true" /> Roll Twist ({setupScenario.twistDie})
+              </button>
+            </div>
+            <select
+              id="twist-select"
+              value={selectedTwistIdx}
+              onChange={(e) => setSelectedTwistIdx(Number(e.target.value))}
+            >
+              {setupScenario.twists.map((tw, idx) => (
+                <option key={tw.name} value={idx}>
+                  {tw.roll} — {tw.name}
+                </option>
+              ))}
+            </select>
+            <div className="card-elevated small">
+              <div>
+                <strong>{setupScenario.victoryTitle}</strong> · {setupScenario.battleGroups} Battle
+                Groups · Reinforcements: {setupScenario.reinforcementsRound}
+              </div>
+              <div className="muted">
+                <strong>Twist:</strong> {setupScenario.twists[selectedTwistIdx]?.description}
+              </div>
+            </div>
+          </div>
+
+          <button type="button" className="btn btn-primary" onClick={startBattle}>
+            <Play size={18} aria-hidden="true" /> Start Battle
+          </button>
+        </section>
+
+        <DicePromptModal request={dicePrompt} onClose={() => setDicePrompt(null)} />
+      </div>
+    );
+  }
+
+  const activeScenario = SCENARIOS.find((s) => s.id === battle.scenarioId) ?? SCENARIOS[0];
+  const activeTwist =
+    battle.twistIndex !== null ? activeScenario.twists[battle.twistIndex] : undefined;
+
+  const battleFighters = warband.fighters.filter((f) => Boolean(battle.fighterStates[f.instanceId]));
+  const bloodiedOrDownCount = battleFighters.filter((f) => {
+    const fs = battle.fighterStates[f.instanceId];
+    return fs.takenDown || fs.currentLife === 1;
+  }).length;
+  const needsFleeTest = bloodiedOrDownCount >= 5;
+  const hasBannerOnField = battleFighters.some((f) => {
+    const fs = battle.fighterStates[f.instanceId];
+    if (fs.takenDown || fs.escapedWithTreasure) return false;
+    return (
+      f.itemIds.includes('guild_banner') ||
+      f.itemIds.includes('clan_banner') ||
+      f.itemIds.includes('ancient_banner') ||
+      f.itemIds.includes('cloister_icon')
+    );
+  });
+
+  const advanceRound = () => {
+    patchBattle((b) => {
+      const snapshot = {
+        round: b.round,
+        roundStep: b.roundStep,
+        priorityHolder: b.priorityHolder,
+        fighterStates: b.fighterStates,
+        summonedFighters: b.summonedFighters,
+      };
+      const nextStates: Record<string, FighterBattleState> = {};
+      for (const [id, fs] of Object.entries(b.fighterStates)) {
+        nextStates[id] = {
+          ...fs,
+          activatedThisRound: false,
+          surgeActivatedThisRound: false,
+          disorientated: false,
+        };
+      }
+      return {
+        ...b,
+        round: b.round + 1,
+        roundStep: 'priority',
+        priorityHolder: null,
+        fighterStates: nextStates,
+        summonedFighters: b.summonedFighters.map((s) => ({ ...s, activatedThisRound: false })),
+        roundHistory: [...(b.roundHistory ?? []).slice(-19), snapshot],
+      };
+    });
+  };
+
+  const undoRound = () => {
+    patchBattle((b) => {
+      const hist = b.roundHistory ?? [];
+      if (hist.length === 0) return b;
+      const prev = hist[hist.length - 1];
+      return {
+        ...b,
+        round: prev.round,
+        roundStep: prev.roundStep,
+        priorityHolder: prev.priorityHolder,
+        fighterStates: prev.fighterStates,
+        summonedFighters: prev.summonedFighters,
+        roundHistory: hist.slice(0, -1),
+      };
+    });
+  };
+
+  const filteredFighters = battleFighters.filter((f) => {
+    const fs = battle.fighterStates[f.instanceId];
+    if (groupFilter !== 'all' && fs.battleGroup !== groupFilter) return false;
+    if (filterMode === 'pending') return !fs.activatedThisRound && !fs.takenDown && !fs.escapedWithTreasure;
+    if (filterMode === 'alive') return !fs.takenDown && !fs.escapedWithTreasure;
+    return true;
+  });
+
+  const changeLife = (fId: string, delta: number, maxLife: number) => {
+    patchFighterBattle(fId, (fs) => {
+      const nextLife = Math.max(0, Math.min(maxLife, fs.currentLife + delta));
+      const isDown = nextLife === 0;
+      const clearPoison = fs.poisoned && (nextLife === 1 || delta > 0);
+      return {
+        ...fs,
+        currentLife: nextLife,
+        takenDown: isDown,
+        poisoned: clearPoison ? false : fs.poisoned,
+      };
+    });
+  };
+
+  const castSpellQuick = (
+    casterName: string,
+    willpower: number,
+    drawnPower: boolean,
+    spellName: string,
+    cv: number,
+    critCv: number,
+    fighterId: string
+  ) => {
+    const diceCount = drawnPower ? 2 : 1;
+    setDicePrompt({
+      title: `Cast ${spellName} — ${casterName}`,
+      subtitle: `Roll ${diceCount}d6 + Willpower (${willpower}). CV ${cv}+ / Crit ${critCv}+.`,
+      mode: diceCount > 1 ? 'multi_d6' : 'd6',
+      diceCount,
+      describe: (dice) => {
+        const isMiscast =
+          (diceCount === 1 && dice[0] === 1) || (diceCount >= 2 && dice[0] === dice[1]);
+        const total = dice.reduce((a, b) => a + b, 0) + willpower;
+        if (isMiscast) return `MISCAST! [${dice.join('+')}] — proceed to 2d6 Miscast Table`;
+        if (total >= critCv) return `CRITICAL CAST! [${dice.join('+')}]+Wl(${willpower}) = ${total}`;
+        if (total >= cv) return `Cast! [${dice.join('+')}]+Wl(${willpower}) = ${total}`;
+        return `Failed [${dice.join('+')}]+Wl(${willpower}) = ${total} (needed ${cv}+)`;
+      },
+      onConfirm: (dice) => {
+        const isMiscast =
+          (diceCount === 1 && dice[0] === 1) || (diceCount >= 2 && dice[0] === dice[1]);
+        const total = dice.reduce((a, b) => a + b, 0) + willpower;
+
+        if (drawnPower) {
+          patchFighterBattle(fighterId, (fs) => ({ ...fs, drawnPower: false }));
+        }
+
+        if (isMiscast) {
+          setDicePrompt({
+            title: `Miscast Table — ${casterName} (${spellName})`,
+            subtitle: 'Roll 2d6 on the Miscast Table.',
+            mode: 'multi_d6',
+            diceCount: 2,
+            describe: ([m1, m2]) => {
+              const mSum = m1 + m2;
+              const entry =
+                mSum === 2
+                  ? MISCAST_TABLE[0]
+                  : mSum <= 5
+                  ? MISCAST_TABLE[1]
+                  : mSum <= 7
+                  ? MISCAST_TABLE[2]
+                  : MISCAST_TABLE[3];
+              return `2d6 = ${mSum} → ${entry.name}: ${entry.description}`;
+            },
+            onConfirm: ([m1, m2]) => {
+              const mSum = m1 + m2;
+              const entry =
+                mSum === 2
+                  ? MISCAST_TABLE[0]
+                  : mSum <= 5
+                  ? MISCAST_TABLE[1]
+                  : mSum <= 7
+                  ? MISCAST_TABLE[2]
+                  : MISCAST_TABLE[3];
+              setBattleToast(
+                `${casterName} (${spellName}): MISCAST! [${dice.join('+')}] -> 2d6=${mSum} ${entry.name}: ${entry.description}`
+              );
+            },
+          });
+        } else if (total >= critCv) {
+          setBattleToast(
+            `${casterName} (${spellName}): CRITICAL CAST! [${dice.join('+')}]+Wl(${willpower}) = ${total} (CV ${cv}+ / Crit ${critCv}+)`
+          );
+        } else if (total >= cv) {
+          setBattleToast(
+            `${casterName} (${spellName}): Cast! [${dice.join('+')}]+Wl(${willpower}) = ${total} (CV ${cv}+)`
+          );
+        } else {
+          setBattleToast(
+            `${casterName} (${spellName}): Failed [${dice.join('+')}]+Wl(${willpower}) = ${total} (needed ${cv}+)`
+          );
+        }
+      },
+    });
+  };
+
+  return (
+    <div className="stack">
+      <section className="card">
+        <div className="row-between">
+          <div>
+            <div className="row-wrap">
+              <h2>Round {battle.round}</h2>
+              <span className="badge badge-accent">{activeScenario.name}</span>
+            </div>
+            {activeTwist && <div className="small muted">Twist: {activeTwist.name}</div>}
+          </div>
+          <div className="row-wrap">
+            <button type="button" className="btn btn-sm" onClick={() => setShowScenarioModal(true)}>
+              Scenario Rules
+            </button>
+            <button
+              type="button"
+              className="btn btn-sm btn-primary"
+              onClick={() => {
+                const autoRes =
+                  battle.myVictoryMarks > battle.opponentVictoryMarks
+                    ? 'win'
+                    : battle.myVictoryMarks < battle.opponentVictoryMarks
+                    ? 'loss'
+                    : 'draw';
+                setEndResult(autoRes);
+                const heldOrEscaped = Object.values(battle.fighterStates).filter(
+                  (fs) => fs.holdingTreasure || fs.escapedWithTreasure
+                ).length;
+                setTreasuresClaimed(heldOrEscaped);
+                setShowEndBattleModal(true);
+              }}
+            >
+              <Flag size={14} aria-hidden="true" /> End Battle
+            </button>
+          </div>
+        </div>
+
+        <div className="subtab-list" role="tablist" aria-label="Round sequence">
+          {ROUND_STEPS.map((st) => (
+            <button
+              key={st.id}
+              type="button"
+              role="tab"
+              className="subtab-btn"
+              aria-selected={battle.roundStep === st.id}
+              onClick={() => patchBattle((b) => ({ ...b, roundStep: st.id }))}
+            >
+              {st.label}
+            </button>
+          ))}
+        </div>
+
+        <div className="kpi-grid">
+          <div className="kpi-box">
+            <div className="kpi-label">Round {battle.round} Priority</div>
+            <div className="row-wrap" style={{ marginTop: '0.25rem' }}>
+              <button
+                type="button"
+                className="toggle-chip"
+                aria-pressed={battle.priorityHolder === 'us'}
+                onClick={() => patchBattle((b) => ({ ...b, priorityHolder: 'us' }))}
+              >
+                Us
+              </button>
+              <button
+                type="button"
+                className="toggle-chip"
+                aria-pressed={battle.priorityHolder === 'opponent'}
+                onClick={() => patchBattle((b) => ({ ...b, priorityHolder: 'opponent' }))}
+              >
+                Opponent
+              </button>
+            </div>
+          </div>
+
+          <div className="kpi-box">
+            <div className="kpi-label">Victory Marks (Us / {battle.opponentName})</div>
+            <div className="row-between" style={{ marginTop: '0.25rem' }}>
+              <div className="life-stepper">
+                <button
+                  type="button"
+                  className="btn-icon"
+                  aria-label="Decrease our victory marks"
+                  onClick={() =>
+                    patchBattle((b) => ({ ...b, myVictoryMarks: Math.max(0, b.myVictoryMarks - 1) }))
+                  }
+                >
+                  <Minus size={14} aria-hidden="true" />
+                </button>
+                <span className="life-val">{battle.myVictoryMarks}</span>
+                <button
+                  type="button"
+                  className="btn-icon"
+                  aria-label="Increase our victory marks"
+                  onClick={() =>
+                    patchBattle((b) => ({ ...b, myVictoryMarks: b.myVictoryMarks + 1 }))
+                  }
+                >
+                  <Plus size={14} aria-hidden="true" />
+                </button>
+              </div>
+              <div className="life-stepper">
+                <button
+                  type="button"
+                  className="btn-icon"
+                  aria-label="Decrease opponent victory marks"
+                  onClick={() =>
+                    patchBattle((b) => ({
+                      ...b,
+                      opponentVictoryMarks: Math.max(0, b.opponentVictoryMarks - 1),
+                    }))
+                  }
+                >
+                  <Minus size={14} aria-hidden="true" />
+                </button>
+                <span className="life-val">{battle.opponentVictoryMarks}</span>
+                <button
+                  type="button"
+                  className="btn-icon"
+                  aria-label="Increase opponent victory marks"
+                  onClick={() =>
+                    patchBattle((b) => ({ ...b, opponentVictoryMarks: b.opponentVictoryMarks + 1 }))
+                  }
+                >
+                  <Plus size={14} aria-hidden="true" />
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div
+          className={`row-between card-elevated ${needsFleeTest ? 'card-danger' : ''}`}
+          style={{ padding: '0.55rem 0.75rem' }}
+        >
+          <div className="small">
+            <strong>Bloodied or Taken Down:</strong> {bloodiedOrDownCount} / 5
+            {needsFleeTest && ' — Flee Test required at end of round!'}
+            {hasBannerOnField && ' (Banner active: may re-roll Flee Test)'}
+          </div>
+          <div className="row-wrap">
+            <button
+              type="button"
+              className="btn btn-sm"
+              onClick={() => {
+                setDicePrompt({
+                  title: 'Flee Test (d6)',
+                  subtitle: '1: Warband flees and battle ends. 2–6: Warband holds.',
+                  mode: 'd6',
+                  describe: ([r]) =>
+                    r === 1
+                      ? 'd6 = 1 → Warband FLEES and battle ends!'
+                      : `d6 = ${r} (2+) → Warband holds.`,
+                  onConfirm: ([r]) => {
+                    setBattleToast(
+                      r === 1
+                        ? 'Flee Test: 1 — Warband FLEES and battle ends!'
+                        : `Flee Test: ${r} (2+) — Warband holds.`
+                    );
+                  },
+                });
+              }}
+            >
+              Flee Test (d6)
+            </button>
+            <button
+              type="button"
+              className="btn btn-sm"
+              disabled={!battle.roundHistory?.length}
+              onClick={undoRound}
+              title="Go back to previous round"
+            >
+              <ArrowLeft size={14} aria-hidden="true" /> Prev Round
+            </button>
+            <button type="button" className="btn btn-sm btn-gold" onClick={advanceRound}>
+              <RotateCcw size={14} aria-hidden="true" /> Next Round
+            </button>
+          </div>
+        </div>
+
+        {battleToast && (
+          <div className="card-elevated" role="status" aria-live="polite">
+            <div className="row-between">
+              <strong className="small">{battleToast}</strong>
+              <button
+                type="button"
+                className="btn btn-sm btn-ghost"
+                onClick={() => setBattleToast(null)}
+              >
+                OK
+              </button>
+            </div>
+          </div>
+        )}
+      </section>
+
+      <div className="row-between">
+        <div className="row-wrap">
+          <button
+            type="button"
+            className="toggle-chip"
+            aria-pressed={filterMode === 'all'}
+            onClick={() => setFilterMode('all')}
+          >
+            All ({battleFighters.length})
+          </button>
+          <button
+            type="button"
+            className="toggle-chip"
+            aria-pressed={filterMode === 'pending'}
+            onClick={() => setFilterMode('pending')}
+          >
+            Pending (
+            {
+              battleFighters.filter(
+                (f) =>
+                  !battle.fighterStates[f.instanceId].activatedThisRound &&
+                  !battle.fighterStates[f.instanceId].takenDown &&
+                  !battle.fighterStates[f.instanceId].escapedWithTreasure
+              ).length
+            }
+            )
+          </button>
+          <button
+            type="button"
+            className="toggle-chip"
+            aria-pressed={filterMode === 'alive'}
+            onClick={() => setFilterMode('alive')}
+          >
+            Standing
+          </button>
+        </div>
+
+        <div className="row-wrap">
+          <select
+            aria-label="Filter by Battle Group"
+            style={{ minHeight: '38px', padding: '0.25rem 0.5rem', width: 'auto' }}
+            value={groupFilter}
+            onChange={(e) =>
+              setGroupFilter(e.target.value === 'all' ? 'all' : Number(e.target.value))
+            }
+          >
+            <option value="all">All Groups</option>
+            {Array.from({ length: activeScenario.battleGroups }, (_, i) => i + 1).map((g) => (
+              <option key={g} value={g}>
+                Group {g}
+              </option>
+            ))}
+          </select>
+          <button type="button" className="btn btn-sm" onClick={() => setShowSummonModal(true)}>
+            <Plus size={14} aria-hidden="true" /> Summon / Bomb Rat
+          </button>
+        </div>
+      </div>
+
+      {battle.summonedFighters.length > 0 && (
+        <div className="stack">
+          <span className="field-label">Summoned / Bomb Rats ({battle.summonedFighters.length})</span>
+          {battle.summonedFighters.map((sf) => (
+            <div key={sf.id} className="card-elevated">
+              <div className="row-between">
+                <div>
+                  <strong>{sf.name}</strong>{' '}
+                  {sf.fuseLength !== undefined && (
+                    <span className="badge badge-danger">Fuse: {sf.fuseLength}</span>
+                  )}
+                  <div className="small muted">{sf.notes}</div>
+                </div>
+                <div className="row-wrap">
+                  <button
+                    type="button"
+                    className="toggle-chip"
+                    aria-pressed={sf.activatedThisRound}
+                    onClick={() =>
+                      patchBattle((b) => ({
+                        ...b,
+                        summonedFighters: b.summonedFighters.map((x) =>
+                          x.id === sf.id ? { ...x, activatedThisRound: !x.activatedThisRound } : x
+                        ),
+                      }))
+                    }
+                  >
+                    {sf.activatedThisRound ? 'Activated' : 'Activate'}
+                  </button>
+                  <button
+                    type="button"
+                    className="btn btn-sm btn-danger"
+                    onClick={() =>
+                      patchBattle((b) => ({
+                        ...b,
+                        summonedFighters: b.summonedFighters.filter((x) => x.id !== sf.id),
+                      }))
+                    }
+                  >
+                    Remove
+                  </button>
+                </div>
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
+
+      <div className="stack">
+        {filteredFighters.map((f) => {
+          const tpl = getTemplate(f.templateId);
+          if (!tpl) return null;
+          const fs = battle.fighterStates[f.instanceId];
+          const baseEff = getEffectiveStats(f);
+          const isBeastForm = fs.transformed && tpl.transformsToForm;
+          const stats = isBeastForm ? tpl.transformsToForm!.stats : baseEff;
+          const maxLife = stats.life;
+          const isBloodied = fs.currentLife === 1 && !fs.takenDown;
+          const melees = isBeastForm
+            ? tpl.transformsToForm!.naturalWeapons
+            : getFighterDisplayMeleeWeapons(f);
+          const ranged = isBeastForm ? null : getFighterDisplayRangedWeapon(f);
+          const kws = getEffectiveFighterKeywords(f);
+          const isCaster = kws.includes('Wizard') || kws.includes('Priest');
+
+          const knownSpells = tpl.spellLoreIds.flatMap((lid) => SPELL_LORES[lid]?.spells ?? []);
+          const preparedOrSigIds = Array.from(
+            new Set([...f.signatureSpellIds, ...fs.preparedSpellIds])
+          );
+
+          const weaponTraits = Array.from(
+            new Set([...melees.flatMap((w) => w.traits), ...(ranged ? ranged.traits : [])])
+          );
+
+          const cardClasses = [
+            'card',
+            isBloodied ? 'fighter-card-bloodied' : '',
+            fs.takenDown ? 'fighter-card-down' : '',
+            fs.activatedThisRound && !fs.takenDown ? 'fighter-card-activated' : '',
+          ]
+            .filter(Boolean)
+            .join(' ');
+
+          return (
+            <article key={f.instanceId} className={cardClasses}>
+              <div className="card-header">
+                <div style={{ minWidth: 0, flex: 1 }}>
+                  <div className="row-wrap">
+                    {kws.includes('Leader') && <Crown size={15} color="var(--gold)" aria-hidden="true" />}
+                    <h3 style={{ fontSize: '1.02rem' }}>
+                      {f.customName || tpl.name}
+                      {isBeastForm ? ' [LYCANFELL BEAST]' : ''}
+                    </h3>
+                    <span className="badge">G{fs.battleGroup}</span>
+                  </div>
+                  <div className="badge-row" style={{ marginTop: '0.2rem' }}>
+                    {isBloodied && (
+                      <span className="badge badge-warning">
+                        <AlertOctagon size={12} aria-hidden="true" /> BLOODIED: Move OR Action
+                      </span>
+                    )}
+                    {fs.takenDown && (
+                      <span className="badge badge-danger">
+                        <Skull size={12} aria-hidden="true" /> TAKEN DOWN
+                      </span>
+                    )}
+                    {fs.escapedWithTreasure && (
+                      <span className="badge badge-gold">Escaped w/ Treasure</span>
+                    )}
+                  </div>
+                </div>
+
+                <div className="life-stepper" aria-label={`Life for ${f.customName}`}>
+                  <Heart size={15} color="var(--danger)" aria-hidden="true" />
+                  <button
+                    type="button"
+                    className="btn-icon"
+                    aria-label="Decrease 1 life"
+                    onClick={() => changeLife(f.instanceId, -1, maxLife)}
+                  >
+                    <Minus size={15} aria-hidden="true" />
+                  </button>
+                  <span className="life-val">
+                    {fs.currentLife}/{maxLife}
+                  </span>
+                  <button
+                    type="button"
+                    className="btn-icon"
+                    aria-label="Increase 1 life"
+                    onClick={() => changeLife(f.instanceId, +1, maxLife)}
+                  >
+                    <Plus size={15} aria-hidden="true" />
+                  </button>
+                </div>
+              </div>
+
+              <div className="stat-grid-7">
+                <div className="stat-cell">
+                  <span className="stat-label">Mv</span>
+                  <span className="stat-val">{stats.move}</span>
+                </div>
+                <div className="stat-cell">
+                  <span className="stat-label">Bl</span>
+                  <span className="stat-val">{stats.blade ? `${stats.blade}+` : '-'}</span>
+                </div>
+                <div className="stat-cell">
+                  <span className="stat-label">Bw</span>
+                  <span className="stat-val">{stats.bow ? `${stats.bow}+` : '-'}</span>
+                </div>
+                <div className="stat-cell">
+                  <span className="stat-label">Ar</span>
+                  <span className="stat-val">{stats.armour ? `${stats.armour}+` : '-'}</span>
+                </div>
+                <div className="stat-cell">
+                  <span className="stat-label">In</span>
+                  <span className="stat-val">{stats.initiative}</span>
+                </div>
+                <div className="stat-cell">
+                  <span className="stat-label">Wl</span>
+                  <span className="stat-val">{stats.willpower}</span>
+                </div>
+                <div className="stat-cell">
+                  <span className="stat-label">Kills</span>
+                  <span className="stat-val">{fs.enemiesTakenDown}</span>
+                </div>
+              </div>
+
+              <div className="row-wrap" style={{ marginTop: '0.25rem' }}>
+                <span className="small muted">
+                  Scenario XP:{' '}
+                  <strong>+{(battle.scenarioBonusXpByFighter ?? {})[f.instanceId] ?? 0}</strong>
+                </span>
+                {activeScenario.id === 'deadly_encounter' && (
+                  <button
+                    type="button"
+                    className="btn btn-sm"
+                    onClick={() =>
+                      patchBattle((b) => ({
+                        ...b,
+                        firstBloodAwarded: true,
+                        scenarioBonusXpByFighter: {
+                          ...(b.scenarioBonusXpByFighter ?? {}),
+                          [f.instanceId]:
+                            ((b.scenarioBonusXpByFighter ?? {})[f.instanceId] ?? 0) + 10,
+                        },
+                      }))
+                    }
+                  >
+                    +10 First Blood
+                  </button>
+                )}
+                {(activeScenario.id === 'plunder' || activeScenario.id === 'search_the_ruins') && (
+                  <button
+                    type="button"
+                    className="btn btn-sm"
+                    onClick={() =>
+                      patchBattle((b) => ({
+                        ...b,
+                        scenarioBonusXpByFighter: {
+                          ...(b.scenarioBonusXpByFighter ?? {}),
+                          [f.instanceId]:
+                            ((b.scenarioBonusXpByFighter ?? {})[f.instanceId] ?? 0) + 10,
+                        },
+                      }))
+                    }
+                  >
+                    +10 Escaped
+                  </button>
+                )}
+                {activeScenario.id === 'hold_ground' && (
+                  <button
+                    type="button"
+                    className="btn btn-sm"
+                    onClick={() =>
+                      patchBattle((b) => ({
+                        ...b,
+                        scenarioBonusXpByFighter: {
+                          ...(b.scenarioBonusXpByFighter ?? {}),
+                          [f.instanceId]:
+                            ((b.scenarioBonusXpByFighter ?? {})[f.instanceId] ?? 0) + 1,
+                        },
+                      }))
+                    }
+                  >
+                    +1 Hold Ground
+                  </button>
+                )}
+                {activeScenario.id === 'the_chapel' && (
+                  <button
+                    type="button"
+                    className="btn btn-sm"
+                    onClick={() =>
+                      patchBattle((b) => ({
+                        ...b,
+                        scenarioBonusXpByFighter: {
+                          ...(b.scenarioBonusXpByFighter ?? {}),
+                          [f.instanceId]:
+                            ((b.scenarioBonusXpByFighter ?? {})[f.instanceId] ?? 0) + 10,
+                        },
+                      }))
+                    }
+                  >
+                    +10 Chapel
+                  </button>
+                )}
+                {activeScenario.id === 'protect_the_target' && (
+                  <button
+                    type="button"
+                    className="btn btn-sm"
+                    onClick={() =>
+                      patchBattle((b) => ({
+                        ...b,
+                        scenarioBonusXpByFighter: {
+                          ...(b.scenarioBonusXpByFighter ?? {}),
+                          [f.instanceId]:
+                            ((b.scenarioBonusXpByFighter ?? {})[f.instanceId] ?? 0) + 20,
+                        },
+                      }))
+                    }
+                  >
+                    +20 Hit/Hitter
+                  </button>
+                )}
+                {activeScenario.id === 'raid_the_guild_hall' && (
+                  <button
+                    type="button"
+                    className="btn btn-sm"
+                    onClick={() =>
+                      patchBattle((b) => ({
+                        ...b,
+                        scenarioBonusXpByFighter: {
+                          ...(b.scenarioBonusXpByFighter ?? {}),
+                          [f.instanceId]:
+                            ((b.scenarioBonusXpByFighter ?? {})[f.instanceId] ?? 0) + 5,
+                        },
+                      }))
+                    }
+                  >
+                    +5 Hall
+                  </button>
+                )}
+                <button
+                  type="button"
+                  className="btn btn-sm"
+                  onClick={() =>
+                    patchBattle((b) => ({
+                      ...b,
+                      scenarioBonusXpByFighter: {
+                        ...(b.scenarioBonusXpByFighter ?? {}),
+                        [f.instanceId]:
+                          ((b.scenarioBonusXpByFighter ?? {})[f.instanceId] ?? 0) + 1,
+                      },
+                    }))
+                  }
+                >
+                  +1 XP
+                </button>
+                {((battle.scenarioBonusXpByFighter ?? {})[f.instanceId] ?? 0) > 0 && (
+                  <button
+                    type="button"
+                    className="btn btn-sm btn-ghost"
+                    onClick={() =>
+                      patchBattle((b) => ({
+                        ...b,
+                        scenarioBonusXpByFighter: {
+                          ...(b.scenarioBonusXpByFighter ?? {}),
+                          [f.instanceId]: Math.max(
+                            0,
+                            ((b.scenarioBonusXpByFighter ?? {})[f.instanceId] ?? 0) - 1
+                          ),
+                        },
+                      }))
+                    }
+                  >
+                    -1
+                  </button>
+                )}
+              </div>
+
+              <div className="row-wrap">
+                <button
+                  type="button"
+                  className={`btn btn-sm ${fs.activatedThisRound ? '' : 'btn-primary'}`}
+                  disabled={fs.takenDown || fs.escapedWithTreasure}
+                  onClick={() =>
+                    patchFighterBattle(f.instanceId, (x) => ({
+                      ...x,
+                      activatedThisRound: !x.activatedThisRound,
+                    }))
+                  }
+                >
+                  {fs.activatedThisRound ? 'Activated ✓' : 'Activate'}
+                </button>
+
+                {fs.activatedThisRound && !fs.takenDown && (
+                  <button
+                    type="button"
+                    className="toggle-chip"
+                    aria-pressed={fs.surgeActivatedThisRound}
+                    onClick={() =>
+                      patchFighterBattle(f.instanceId, (x) => ({
+                        ...x,
+                        surgeActivatedThisRound: !x.surgeActivatedThisRound,
+                      }))
+                    }
+                  >
+                    <Zap size={13} aria-hidden="true" /> Surge
+                  </button>
+                )}
+
+                <button
+                  type="button"
+                  className="toggle-chip"
+                  aria-pressed={fs.hidden}
+                  onClick={() =>
+                    patchFighterBattle(f.instanceId, (x) => ({ ...x, hidden: !x.hidden }))
+                  }
+                >
+                  <EyeOff size={13} aria-hidden="true" /> Hidden
+                </button>
+
+                <button
+                  type="button"
+                  className="toggle-chip"
+                  aria-pressed={fs.poisoned}
+                  onClick={() =>
+                    patchFighterBattle(f.instanceId, (x) => ({ ...x, poisoned: !x.poisoned }))
+                  }
+                >
+                  <Skull size={13} aria-hidden="true" /> Poison
+                </button>
+
+                <button
+                  type="button"
+                  className="toggle-chip"
+                  aria-pressed={fs.holdingTreasure}
+                  onClick={() =>
+                    patchFighterBattle(f.instanceId, (x) => ({
+                      ...x,
+                      holdingTreasure: !x.holdingTreasure,
+                    }))
+                  }
+                >
+                  <Package size={13} aria-hidden="true" /> Treasure
+                </button>
+
+                {fs.holdingTreasure && (
+                  <button
+                    type="button"
+                    className="btn btn-sm btn-gold"
+                    onClick={() =>
+                      patchFighterBattle(f.instanceId, (x) => ({
+                        ...x,
+                        holdingTreasure: false,
+                        escapedWithTreasure: true,
+                      }))
+                    }
+                  >
+                    Escaped w/ Treasure
+                  </button>
+                )}
+
+                <button
+                  type="button"
+                  className="btn btn-sm"
+                  onClick={() =>
+                    patchFighterBattle(f.instanceId, (x) => ({
+                      ...x,
+                      enemiesTakenDown: x.enemiesTakenDown + 1,
+                    }))
+                  }
+                >
+                  +1 Enemy Down
+                </button>
+
+                {tpl.transformsToForm && (
+                  <button
+                    type="button"
+                    className="toggle-chip"
+                    aria-pressed={fs.transformed}
+                    onClick={() =>
+                      patchFighterBattle(f.instanceId, (x) => ({
+                        ...x,
+                        transformed: !x.transformed,
+                      }))
+                    }
+                  >
+                    Beast Form
+                  </button>
+                )}
+              </div>
+
+              {(f.templateId === 'sparkseer' || f.templateId === 'sparkseers_apprentice') && (
+                <div className="row-between small">
+                  <span>
+                    <strong>Engineering Points:</strong> {fs.engineeringPoints}
+                  </span>
+                  <div className="row-wrap">
+                    <button
+                      type="button"
+                      className="btn btn-sm"
+                      disabled={fs.engineeringPoints <= 0}
+                      onClick={() =>
+                        patchFighterBattle(f.instanceId, (x) => ({
+                          ...x,
+                          engineeringPoints: Math.max(0, x.engineeringPoints - 1),
+                        }))
+                      }
+                    >
+                      Spend 1 (-1)
+                    </button>
+                    <button
+                      type="button"
+                      className="btn btn-sm"
+                      onClick={() =>
+                        patchFighterBattle(f.instanceId, (x) => ({
+                          ...x,
+                          engineeringPoints: x.engineeringPoints + 1,
+                        }))
+                      }
+                    >
+                      +1
+                    </button>
+                  </div>
+                </div>
+              )}
+
+              {/* Weapons Strip */}
+              <div className="small">
+                <div className="row-wrap">
+                  <Swords size={14} aria-hidden="true" />
+                  {melees.map((w, i) => (
+                    <span key={`${w.id}_${i}`} className="badge">
+                      {w.name} ({w.attacks}A · R{w.rend} · {w.damage}/{w.critDamage})
+                    </span>
+                  ))}
+                </div>
+
+                {ranged && (
+                  <div className="row-wrap" style={{ marginTop: '0.35rem' }}>
+                    <span className="badge badge-accent">
+                      {ranged.name} ({ranged.range} · {ranged.attacks}A · R{ranged.rend} ·{' '}
+                      {ranged.damage}/{ranged.critDamage})
+                    </span>
+                    {ranged.traits.includes('Reload') && (
+                      <button
+                        type="button"
+                        className="toggle-chip"
+                        aria-pressed={fs.weaponNeedsReload}
+                        onClick={() =>
+                          patchFighterBattle(f.instanceId, (x) => ({
+                            ...x,
+                            weaponNeedsReload: !x.weaponNeedsReload,
+                          }))
+                        }
+                      >
+                        {fs.weaponNeedsReload ? 'Needs Reload' : 'Loaded'}
+                      </button>
+                    )}
+                    {ranged.traits.includes('Misfire') && (
+                      <button
+                        type="button"
+                        className="btn btn-sm"
+                        onClick={() => {
+                          setDicePrompt({
+                            title: `Misfire — ${f.customName} (${ranged.name})`,
+                            subtitle: 'Roll d6 on the Misfire table.',
+                            mode: 'd6',
+                            describe: ([mr]) => {
+                              const entry =
+                                mr === 1
+                                  ? MISFIRE_TABLE[0]
+                                  : mr === 2
+                                  ? MISFIRE_TABLE[1]
+                                  : MISFIRE_TABLE[2];
+                              return `d6 = ${mr} → ${entry.name}: ${entry.description}`;
+                            },
+                            onConfirm: ([mr]) => {
+                              const entry =
+                                mr === 1
+                                  ? MISFIRE_TABLE[0]
+                                  : mr === 2
+                                  ? MISFIRE_TABLE[1]
+                                  : MISFIRE_TABLE[2];
+                              setBattleToast(
+                                `${f.customName} Misfire (${ranged.name}): d6=${mr} ${entry.name} — ${entry.description}`
+                              );
+                              if (mr <= 2) {
+                                patchFighterBattle(f.instanceId, (x) => ({
+                                  ...x,
+                                  weaponClogged: true,
+                                }));
+                              }
+                            },
+                          });
+                        }}
+                      >
+                        <Flame size={13} aria-hidden="true" /> Misfire
+                      </button>
+                    )}
+                    {fs.weaponClogged && (
+                      <button
+                        type="button"
+                        className="badge badge-danger"
+                        onClick={() =>
+                          patchFighterBattle(f.instanceId, (x) => ({ ...x, weaponClogged: false }))
+                        }
+                      >
+                        Clogged (tap to clear)
+                      </button>
+                    )}
+                  </div>
+                )}
+
+                {/* Clickable Rule Chips for Weapon Traits, Skills & Special Rules */}
+                {(weaponTraits.length > 0 || f.skillIds.length > 0 || tpl.specialRules.length > 0) && (
+                  <div className="row-wrap" style={{ marginTop: '0.35rem' }}>
+                    {weaponTraits.map((tr) => (
+                      <button
+                        key={tr}
+                        type="button"
+                        className="rule-chip-btn"
+                        onClick={() =>
+                          onInspectRule({
+                            title: tr,
+                            subtitle: `Weapon Trait (${WEAPON_TRAITS[tr].reminder})`,
+                            body: WEAPON_TRAITS[tr].fullRule,
+                          })
+                        }
+                      >
+                        {tr}
+                      </button>
+                    ))}
+                    {f.skillIds.map((skId) => {
+                      const sk = SKILLS.find((s) => s.id === skId);
+                      if (!sk) return null;
+                      return (
+                        <button
+                          key={sk.id}
+                          type="button"
+                          className="rule-chip-btn"
+                          onClick={() =>
+                            onInspectRule({
+                              title: sk.name,
+                              subtitle: `Skill — ${sk.tableName}`,
+                              body: sk.description,
+                            })
+                          }
+                        >
+                          ★ {sk.name}
+                        </button>
+                      );
+                    })}
+                    {tpl.specialRules.map((sr) => (
+                      <button
+                        key={sr.name}
+                        type="button"
+                        className="rule-chip-btn"
+                        onClick={() =>
+                          onInspectRule({
+                            title: sr.name,
+                            subtitle: `${tpl.name} Special Rule`,
+                            body: sr.description,
+                          })
+                        }
+                      >
+                        {sr.name}
+                      </button>
+                    ))}
+                  </div>
+                )}
+              </div>
+
+              {/* Spells Strip */}
+              {isCaster && knownSpells.length > 0 && (
+                <div className="card-elevated" style={{ padding: '0.55rem 0.7rem' }}>
+                  <div className="row-between">
+                    <span className="small">
+                      <Sparkles size={14} aria-hidden="true" /> <strong>Magic (Wl {stats.willpower})</strong>
+                    </span>
+                    <div className="row-wrap">
+                      <button
+                        type="button"
+                        className="toggle-chip"
+                        aria-pressed={fs.drawnPower}
+                        onClick={() =>
+                          patchFighterBattle(f.instanceId, (x) => ({
+                            ...x,
+                            drawnPower: !x.drawnPower,
+                          }))
+                        }
+                      >
+                        Drawn Power (+1d6)
+                      </button>
+                      <button
+                        type="button"
+                        className="toggle-chip"
+                        aria-pressed={fs.drainedMagic}
+                        onClick={() =>
+                          patchFighterBattle(f.instanceId, (x) => ({
+                            ...x,
+                            drainedMagic: !x.drainedMagic,
+                          }))
+                        }
+                      >
+                        Drained Magic
+                      </button>
+                    </div>
+                  </div>
+                  <div className="stack" style={{ gap: '0.35rem' }}>
+                    {knownSpells
+                      .filter((sp) => preparedOrSigIds.includes(sp.id))
+                      .map((sp) => (
+                        <div key={sp.id} className="row-between small">
+                          <button
+                            type="button"
+                            className="btn-ghost"
+                            style={{ textAlign: 'left', padding: 0, cursor: 'pointer', flex: 1 }}
+                            onClick={() =>
+                              onInspectRule({
+                                title: sp.name,
+                                subtitle: `${sp.keyword} — CV ${sp.castingValue}+ / Crit ${sp.criticalCastValue}+`,
+                                body: sp.description,
+                                extra: `Critical Cast: ${sp.criticalDescription}`,
+                              })
+                            }
+                          >
+                            <strong>{sp.name}</strong> ({sp.castingValue}+ / Crit{' '}
+                            {sp.criticalCastValue}+)
+                            {f.signatureSpellIds.includes(sp.id) ? ' ★' : ' [Prep]'}
+                          </button>
+                          <button
+                            type="button"
+                            className="btn btn-sm"
+                            disabled={fs.drainedMagic || fs.takenDown}
+                            onClick={() =>
+                              castSpellQuick(
+                                f.customName,
+                                stats.willpower,
+                                fs.drawnPower,
+                                sp.name,
+                                sp.castingValue,
+                                sp.criticalCastValue,
+                                f.instanceId
+                              )
+                            }
+                          >
+                            Cast
+                          </button>
+                        </div>
+                      ))}
+                  </div>
+                </div>
+              )}
+
+              {f.itemIds.some((id) => ITEMS[id]?.isConsumable) && (
+                <div className="small muted">
+                  Consumables:{' '}
+                  {f.itemIds
+                    .filter((id) => ITEMS[id]?.isConsumable)
+                    .map((id) => ITEMS[id]?.name)
+                    .join(', ')}
+                </div>
+              )}
+            </article>
+          );
+        })}
+      </div>
+
+      {/* Scenario Rules Modal */}
+      <ModalDialog
+        open={showScenarioModal}
+        onClose={() => setShowScenarioModal(false)}
+        title={`Scenario ${activeScenario.number}: ${activeScenario.name}`}
+        footer={
+          <button type="button" className="btn" onClick={() => setShowScenarioModal(false)}>
+            Close
+          </button>
+        }
+      >
+        <div className="stack">
+          <p>{activeScenario.description}</p>
+          <div className="card-elevated">
+            <h3>Victory: {activeScenario.victoryTitle}</h3>
+            <ul style={{ margin: 0, paddingInlineStart: '1.2rem' }} className="small">
+              {activeScenario.victoryRules.map((r, i) => (
+                <li key={i}>{r}</li>
+              ))}
+            </ul>
+          </div>
+          <div className="card-elevated small">
+            <strong>Bonus XP:</strong> {activeScenario.bonusExperience}
+          </div>
+          {activeTwist && (
+            <div className="card-elevated small">
+              <strong>
+                Twist ({activeTwist.roll}): {activeTwist.name}
+              </strong>
+              <div>{activeTwist.description}</div>
+            </div>
+          )}
+          {battle.underdogBonusNotes.length > 0 && (
+            <div className="card-elevated small">
+              <strong>Underdog Bonuses:</strong>
+              {battle.underdogBonusNotes.map((n, i) => (
+                <div key={i}>{n}</div>
+              ))}
+            </div>
+          )}
+        </div>
+      </ModalDialog>
+
+      {/* Summon Modal */}
+      <ModalDialog
+        open={showSummonModal}
+        onClose={() => setShowSummonModal(false)}
+        title="Add Summoned Fighter / Bomb Rat"
+        footer={
+          <button type="button" className="btn" onClick={() => setShowSummonModal(false)}>
+            Close
+          </button>
+        }
+      >
+        <div className="stack">
+          <button
+            type="button"
+            className="btn"
+            onClick={() => {
+              patchBattle((b) => ({
+                ...b,
+                summonedFighters: [
+                  ...b.summonedFighters,
+                  {
+                    id: uid('sum'),
+                    name: 'Summoned Zombie',
+                    maxLife: 4,
+                    currentLife: 4,
+                    activatedThisRound: false,
+                    notes: 'Mv 4" · Bl 5+ · Ar 6+ · Zombie Bite (3A, Poison)',
+                  },
+                ],
+              }));
+              setShowSummonModal(false);
+            }}
+          >
+            Zombie (Raise Zombie)
+          </button>
+          <button
+            type="button"
+            className="btn"
+            onClick={() => {
+              patchBattle((b) => ({
+                ...b,
+                summonedFighters: [
+                  ...b.summonedFighters,
+                  {
+                    id: uid('sum'),
+                    name: 'Summoned Skeleton',
+                    maxLife: 4,
+                    currentLife: 4,
+                    activatedThisRound: false,
+                    notes: 'Mv 4" · Bl 4+ · Ar 4+ (Cuirass+Shield) · Club/Spear/Sword',
+                  },
+                ],
+              }));
+              setShowSummonModal(false);
+            }}
+          >
+            Skeleton Warrior (Raise Skeleton)
+          </button>
+          <button
+            type="button"
+            className="btn"
+            onClick={() => {
+              patchBattle((b) => ({
+                ...b,
+                summonedFighters: [
+                  ...b.summonedFighters,
+                  {
+                    id: uid('sum'),
+                    name: 'Summoned Rotling',
+                    maxLife: 3,
+                    currentLife: 3,
+                    activatedThisRound: false,
+                    notes: 'Mv 4" · Bl 4+ · Ar 5+ · Demonic Rot Strike (3A, Arcane, Poison)',
+                  },
+                ],
+              }));
+              setShowSummonModal(false);
+            }}
+          >
+            Rotling (Summon Rotling)
+          </button>
+          <button
+            type="button"
+            className="btn"
+            onClick={() => {
+              patchBattle((b) => ({
+                ...b,
+                summonedFighters: [
+                  ...b.summonedFighters,
+                  {
+                    id: uid('sum'),
+                    name: 'Bomb Rat',
+                    maxLife: 2,
+                    currentLife: 2,
+                    activatedThisRound: false,
+                    fuseLength: 3,
+                    notes: 'Mv 8" · Detonates if d6 > fuse (Blast, Rend -2, Dmg d3)',
+                  },
+                ],
+              }));
+              setShowSummonModal(false);
+            }}
+          >
+            Bomb Rat (Giant Rat with Fuse 3)
+          </button>
+        </div>
+      </ModalDialog>
+
+      {/* End Battle Modal */}
+      <ModalDialog
+        open={showEndBattleModal}
+        onClose={() => setShowEndBattleModal(false)}
+        title="End Battle & Proceed to Aftermath"
+        footer={
+          <>
+            <button type="button" className="btn" onClick={() => setShowEndBattleModal(false)}>
+              Keep Playing
+            </button>
+            <button
+              type="button"
+              className="btn btn-primary"
+              onClick={() => {
+                const takenDownIds = Object.values(battle.fighterStates)
+                  .filter((fs) => fs.takenDown)
+                  .map((fs) => fs.fighterId);
+                const killsMap: Record<string, number> = {};
+                for (const fs of Object.values(battle.fighterStates)) {
+                  killsMap[fs.fighterId] = fs.enemiesTakenDown;
+                }
+                const hasSilverBounty = battle.underdogBonusNotes.some((n) =>
+                  n.includes('Silver Bounty')
+                );
+                const wonTower =
+                  endResult === 'win' &&
+                  battle.scenarioId === 'deadly_encounter' &&
+                  activeTwist?.name === 'Battle for the Tower';
+
+                setShowEndBattleModal(false);
+                onFinishBattleToAftermath({
+                  result: endResult,
+                  scenarioId: activeScenario.id,
+                  scenarioName: activeScenario.name,
+                  opponentName: battle.opponentName,
+                  opponentRating: battle.opponentRating,
+                  myMarks: battle.myVictoryMarks,
+                  opponentMarks: battle.opponentVictoryMarks,
+                  takenDownFighterIds: takenDownIds,
+                  enemiesTakenDownByFighter: killsMap,
+                  scenarioBonusXpByFighter: battle.scenarioBonusXpByFighter ?? {},
+                  treasuresClaimed,
+                  underdogSilverBounty: hasSilverBounty,
+                  wonExplorationReroll: wonTower,
+                });
+              }}
+            >
+              Go to Aftermath Sequence <ChevronRight size={16} aria-hidden="true" />
+            </button>
+          </>
+        }
+      >
+        <div className="stack">
+          <div className="field-group">
+            <label className="field-label" htmlFor="end-result">
+              Battle Outcome
+            </label>
+            <select
+              id="end-result"
+              value={endResult}
+              onChange={(e) => setEndResult(e.target.value as 'win' | 'loss' | 'draw')}
+            >
+              <option value="win">Victory</option>
+              <option value="loss">Defeat</option>
+              <option value="draw">Draw</option>
+            </select>
+          </div>
+          <div className="field-group">
+            <label className="field-label" htmlFor="claimed-treasures">
+              Claimed Treasures ({activeScenario.id === 'the_chapel' ? 'd6×5s each' : 'd3×5s each'})
+            </label>
+            <input
+              id="claimed-treasures"
+              type="number"
+              min={0}
+              value={treasuresClaimed}
+              onChange={(e) => setTreasuresClaimed(Math.max(0, parseInt(e.target.value || '0', 10)))}
+            />
+          </div>
+          <p className="small muted">
+            Fighters taken down for Injury rolls:{' '}
+            <strong>
+              {Object.values(battle.fighterStates).filter((fs) => fs.takenDown).length}
+            </strong>
+          </p>
+        </div>
+      </ModalDialog>
+
+      <DicePromptModal request={dicePrompt} onClose={() => setDicePrompt(null)} />
+    </div>
+  );
+};
