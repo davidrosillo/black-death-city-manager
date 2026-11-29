@@ -112,25 +112,17 @@ export const CloudSyncModal: React.FC<CloudSyncModalProps> = ({
       if (mode === 'export') {
         const existing = await inspectGoogleDriveBackup(tok);
         if (existing) {
-          const localMap = new Map(warbands.map((w) => [w.id, w]));
-          const hasRemoteOnlyOrNewer = existing.warbands.some((r) => {
-            const loc = localMap.get(r.id);
-            if (!loc) return true;
-            return (Date.parse(r.updatedAt || '0') || 0) > (Date.parse(loc.updatedAt || '0') || 0);
+          const merged = mergeWarbands(warbands, existing.warbands);
+          setConflict({
+            kind: 'export',
+            token: tok,
+            fileId: existing.fileId,
+            remoteWarbands: existing.warbands,
+            mergedWarbands: merged,
           });
-          if (hasRemoteOnlyOrNewer) {
-            const merged = mergeWarbands(warbands, existing.warbands);
-            setConflict({
-              kind: 'export',
-              token: tok,
-              fileId: existing.fileId,
-              remoteWarbands: existing.warbands,
-              mergedWarbands: merged,
-            });
-            return;
-          }
+          return;
         }
-        const msg = await exportToGoogleDrive(tok, warbands, existing?.fileId ?? null);
+        const msg = await exportToGoogleDrive(tok, warbands, null);
         setStatusMsg(msg);
       } else if (mode === 'import') {
         const remote = await importFromGoogleDrive(tok);

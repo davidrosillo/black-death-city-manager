@@ -1,4 +1,4 @@
-const CACHE_NAME = 'bdc-companion-v1';
+const CACHE_NAME = 'bdc-companion-v2';
 const CORE_ASSETS = [
   '/',
   '/index.html',
