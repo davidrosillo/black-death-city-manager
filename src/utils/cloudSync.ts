@@ -132,8 +132,50 @@ async function findDriveBackupFile(token: string): Promise<string | null> {
   return data.files?.[0]?.id ?? null;
 }
 
-export async function exportToGoogleDrive(token: string, warbands: Warband[]): Promise<string> {
-  const existingId = await findDriveBackupFile(token);
+export function mergeWarbands(local: Warband[], remote: Warband[]): Warband[] {
+  const byId = new Map<string, Warband>();
+  for (const r of remote) {
+    byId.set(r.id, r);
+  }
+  for (const l of local) {
+    const existing = byId.get(l.id);
+    if (!existing) {
+      byId.set(l.id, l);
+    } else {
+      const lTime = Date.parse(l.updatedAt || '0') || 0;
+      const rTime = Date.parse(existing.updatedAt || '0') || 0;
+      if (lTime >= rTime) {
+        byId.set(l.id, l);
+      }
+    }
+  }
+  return Array.from(byId.values());
+}
+
+export async function inspectGoogleDriveBackup(
+  token: string
+): Promise<{ fileId: string; warbands: Warband[] } | null> {
+  const fileId = await findDriveBackupFile(token);
+  if (!fileId) return null;
+  const resp = await fetch(`https://www.googleapis.com/drive/v3/files/${fileId}?alt=media`, {
+    headers: { Authorization: `Bearer ${token}` },
+  });
+  if (resp.status === 401) {
+    clearGoogleToken();
+    throw new Error('Google session expired. Please sign in again.');
+  }
+  if (!resp.ok) throw new Error(await readGoogleError(resp, 'Google Drive download failed'));
+  const parsed = (await resp.json()) as Warband[];
+  if (!Array.isArray(parsed)) throw new Error('Invalid warbands JSON format on Google Drive.');
+  return { fileId, warbands: parsed };
+}
+
+export async function exportToGoogleDrive(
+  token: string,
+  warbands: Warband[],
+  knownFileId?: string | null
+): Promise<string> {
+  const existingId = knownFileId !== undefined ? knownFileId : await findDriveBackupFile(token);
   const bodyContent = JSON.stringify(warbands, null, 2);
 
   if (existingId) {
@@ -182,17 +224,11 @@ export async function exportToGoogleDrive(token: string, warbands: Warband[]): P
 }
 
 export async function importFromGoogleDrive(token: string): Promise<Warband[]> {
-  const fileId = await findDriveBackupFile(token);
-  if (!fileId) {
-    throw new Error(`No ${BACKUP_FILENAME} file found in your Google Drive.`);
+  const existing = await inspectGoogleDriveBackup(token);
+  if (!existing) {
+    throw new Error('No warbands backup found in your Google Drive.');
   }
-  const resp = await fetch(`https://www.googleapis.com/drive/v3/files/${fileId}?alt=media`, {
-    headers: { Authorization: `Bearer ${token}` },
-  });
-  if (!resp.ok) throw new Error(`Google Drive download failed (${resp.status})`);
-  const parsed = (await resp.json()) as Warband[];
-  if (!Array.isArray(parsed)) throw new Error('Invalid warbands JSON format.');
-  return parsed;
+  return existing.warbands;
 }
 
 // ================= DROPBOX (OAuth 2.0 PKCE + Files API v2) =================

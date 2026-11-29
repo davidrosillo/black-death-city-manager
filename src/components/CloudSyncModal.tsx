@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Cloud, Download, HardDrive, LogOut, Upload } from 'lucide-react';
+import { AlertTriangle, Cloud, Download, HardDrive, LogOut, Upload } from 'lucide-react';
 import { ModalDialog } from './ModalDialog';
 import type { Warband } from '../types/game';
 import {
@@ -8,11 +8,21 @@ import {
   getGoogleClientId,
   getGoogleToken,
   importFromGoogleDrive,
+  inspectGoogleDriveBackup,
+  mergeWarbands,
   signInGoogleDrive,
 } from '../utils/cloudSync';
 import { useI18n } from '../i18n';
 
 export type TransferMode = 'export' | 'import' | null;
+
+interface DriveConflict {
+  kind: 'export' | 'import';
+  token: string;
+  fileId: string | null;
+  remoteWarbands: Warband[];
+  mergedWarbands: Warband[];
+}
 
 interface CloudSyncModalProps {
   mode: TransferMode;
@@ -32,6 +42,7 @@ export const CloudSyncModal: React.FC<CloudSyncModalProps> = ({
   const [statusMsg, setStatusMsg] = useState<string | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [conflict, setConflict] = useState<DriveConflict | null>(null);
 
   const googleConfigured = Boolean(getGoogleClientId());
 
@@ -40,6 +51,7 @@ export const CloudSyncModal: React.FC<CloudSyncModalProps> = ({
       setGoogleToken(getGoogleToken());
       setStatusMsg(null);
       setErrorMsg(null);
+      setConflict(null);
     }
   }, [mode]);
 
@@ -96,13 +108,47 @@ export const CloudSyncModal: React.FC<CloudSyncModalProps> = ({
         tok = await signInGoogleDrive();
         setGoogleToken(tok);
       }
+
       if (mode === 'export') {
-        const msg = await exportToGoogleDrive(tok, warbands);
+        const existing = await inspectGoogleDriveBackup(tok);
+        if (existing) {
+          const localMap = new Map(warbands.map((w) => [w.id, w]));
+          const hasRemoteOnlyOrNewer = existing.warbands.some((r) => {
+            const loc = localMap.get(r.id);
+            if (!loc) return true;
+            return (Date.parse(r.updatedAt || '0') || 0) > (Date.parse(loc.updatedAt || '0') || 0);
+          });
+          if (hasRemoteOnlyOrNewer) {
+            const merged = mergeWarbands(warbands, existing.warbands);
+            setConflict({
+              kind: 'export',
+              token: tok,
+              fileId: existing.fileId,
+              remoteWarbands: existing.warbands,
+              mergedWarbands: merged,
+            });
+            return;
+          }
+        }
+        const msg = await exportToGoogleDrive(tok, warbands, existing?.fileId ?? null);
         setStatusMsg(msg);
       } else if (mode === 'import') {
-        const imported = await importFromGoogleDrive(tok);
-        onImportWarbands(imported);
-        setStatusMsg(`Imported ${imported.length} warband(s) from Google Drive.`);
+        const remote = await importFromGoogleDrive(tok);
+        const remoteIds = new Set(remote.map((r) => r.id));
+        const hasLocalOnly = warbands.some((l) => !remoteIds.has(l.id));
+        if (hasLocalOnly && warbands.length > 0) {
+          const merged = mergeWarbands(warbands, remote);
+          setConflict({
+            kind: 'import',
+            token: tok,
+            fileId: null,
+            remoteWarbands: remote,
+            mergedWarbands: merged,
+          });
+          return;
+        }
+        onImportWarbands(remote);
+        setStatusMsg(`Imported ${remote.length} warband(s) from Google Drive.`);
       }
     });
 
@@ -129,6 +175,81 @@ export const CloudSyncModal: React.FC<CloudSyncModalProps> = ({
           <div className="card-elevated card-danger small" role="alert">
             <strong>{errorMsg}</strong>
           </div>
+        )}
+
+        {conflict && (
+          <section className="card-elevated card-warning">
+            <div className="row-wrap">
+              <AlertTriangle size={18} color="var(--warning)" aria-hidden="true" />
+              <strong>
+                {conflict.kind === 'export'
+                  ? 'Google Drive already has other or newer warbands'
+                  : 'This device has warbands not in the Google Drive backup'}
+              </strong>
+            </div>
+            <p className="small muted">
+              Google Drive has <strong>{conflict.remoteWarbands.length}</strong> warband(s); this
+              device has <strong>{warbands.length}</strong>. Choose how to proceed without losing
+              data:
+            </p>
+            <div className="row-wrap">
+              <button
+                type="button"
+                className="btn btn-primary"
+                disabled={busy}
+                onClick={() =>
+                  runAction(async () => {
+                    if (conflict.kind === 'export') {
+                      const msg = await exportToGoogleDrive(
+                        conflict.token,
+                        conflict.mergedWarbands,
+                        conflict.fileId
+                      );
+                      onImportWarbands(conflict.mergedWarbands);
+                      setConflict(null);
+                      setStatusMsg(`Merged & ${msg}`);
+                    } else {
+                      onImportWarbands(conflict.mergedWarbands);
+                      setConflict(null);
+                      setStatusMsg(
+                        `Merged ${conflict.mergedWarbands.length} warband(s) (kept all from Drive and device).`
+                      );
+                    }
+                  })
+                }
+              >
+                Merge Both ({conflict.mergedWarbands.length} warband(s))
+              </button>
+              <button
+                type="button"
+                className="btn btn-danger"
+                disabled={busy}
+                onClick={() =>
+                  runAction(async () => {
+                    if (conflict.kind === 'export') {
+                      const msg = await exportToGoogleDrive(
+                        conflict.token,
+                        warbands,
+                        conflict.fileId
+                      );
+                      setConflict(null);
+                      setStatusMsg(msg);
+                    } else {
+                      onImportWarbands(conflict.remoteWarbands);
+                      setConflict(null);
+                      setStatusMsg(
+                        `Replaced local data with ${conflict.remoteWarbands.length} warband(s) from Google Drive.`
+                      );
+                    }
+                  })
+                }
+              >
+                {conflict.kind === 'export'
+                  ? `Overwrite Drive (${warbands.length})`
+                  : `Replace Device (${conflict.remoteWarbands.length})`}
+              </button>
+            </div>
+          </section>
         )}
 
         {/* Local Device */}
@@ -172,8 +293,8 @@ export const CloudSyncModal: React.FC<CloudSyncModalProps> = ({
           </div>
           <p className="small muted">
             {isExport
-              ? 'Save your warbands directly to your Google Drive.'
-              : 'Restore your warbands directly from your Google Drive.'}
+              ? 'Save your warbands to Google Drive (checks for existing backups before overwriting).'
+              : 'Restore your warbands from Google Drive.'}
           </p>
           <div className="row-wrap">
             <button
@@ -202,6 +323,7 @@ export const CloudSyncModal: React.FC<CloudSyncModalProps> = ({
                 onClick={() => {
                   clearGoogleToken();
                   setGoogleToken(null);
+                  setConflict(null);
                   setStatusMsg('Signed out from Google Drive.');
                 }}
               >
