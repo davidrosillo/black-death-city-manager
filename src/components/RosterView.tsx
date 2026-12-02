@@ -758,7 +758,7 @@ export const RosterView: React.FC<RosterViewProps> = ({
               <button
                 type="button"
                 className="btn"
-                onClick={() => setNewName(generateWarbandName(newFaction))}
+                onClick={() => setNewName(generateWarbandName(newFaction, newOrigin))}
                 title="Generate random warband name"
                 aria-label="Generate random warband name"
               >
@@ -1125,7 +1125,9 @@ export const RosterView: React.FC<RosterViewProps> = ({
             <button
               type="button"
               className="btn"
-              onClick={() => setRenameValue(generateWarbandName(activeWarband.factionId))}
+              onClick={() =>
+                setRenameValue(generateWarbandName(activeWarband.factionId, activeWarband.originId))
+              }
               title="Generate random warband name"
               aria-label="Generate random warband name"
             >

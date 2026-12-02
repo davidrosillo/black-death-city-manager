@@ -3,6 +3,7 @@ import {
   FACTION_NAME_TABLES,
   FIGHTER_TEMPLATES,
   ORIGINS,
+  ORIGIN_WARBAND_NAME_TABLES,
   STRONGHOLD_UPGRADES,
   WARBAND_NAME_TABLES,
 } from '../data/factions';
@@ -145,8 +146,11 @@ export function generateFighterName(factionId: FactionId, templateId?: string): 
   return `${first}, ${ep}`;
 }
 
-export function generateWarbandName(factionId: FactionId): string {
-  const table = WARBAND_NAME_TABLES[factionId] ?? WARBAND_NAME_TABLES.guild;
+export function generateWarbandName(factionId: FactionId, originId?: string): string {
+  const table =
+    (originId && ORIGIN_WARBAND_NAME_TABLES[originId]) ||
+    WARBAND_NAME_TABLES[factionId] ||
+    WARBAND_NAME_TABLES.guild;
   const pick = (arr: string[]) => arr[Math.floor(Math.random() * arr.length)];
   const adj = pick(table.adjectives);
   const theme = pick(table.themes);

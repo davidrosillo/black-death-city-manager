@@ -2079,3 +2079,96 @@ export const WARBAND_NAME_TABLES: Record<
     ],
   },
 };
+
+export const ORIGIN_WARBAND_NAME_TABLES: Record<
+  string,
+  { adjectives: string[]; themes: string[]; groups: string[] }
+> = {
+  // Guild Mercenaries
+  swords_for_hire: {
+    adjectives: ['Black', 'Blood-Paid', 'Cold', 'Gilded', 'Grim', 'Hired', 'Iron', 'Rusted', 'Scarred', 'Silver'],
+    themes: ['Banner', 'Coin', 'Crossbow', 'Gallows', 'Halberd', 'Ledger', 'Pike', 'Shield', 'Steel', 'Contract'],
+    groups: ['Blades', 'Company', 'Freeblades', 'Guard', 'Irregulars', 'Mercenaries', 'Pikemen', 'Sell-Swords', 'Syndicate', 'Vanguard'],
+  },
+  disgraced_noble: {
+    adjectives: ['Bankrupt', 'Broken', 'Exiled', 'Fallen', 'Faded', 'Gilded', 'Pawned', 'Ruined', 'Shamed', 'Tarnished'],
+    themes: ['Cellar', 'Crest', 'Crown', 'Estate', 'Heirloom', 'Manor', 'Seal', 'Signet', 'Velvet', 'Vintage'],
+    groups: ['Debtors', 'Exiles', 'Household', 'House', 'Loyalists', 'Nobles', 'Retainers', 'Retinue', 'Scions', 'Vassals'],
+  },
+  witch_hunters_guild: {
+    adjectives: ['Ashen', 'Burning', 'Cleansing', 'Fervid', 'Holy', 'Penitent', 'Pyre-Marked', 'Righteous', 'Silver', 'Zealous'],
+    themes: ['Ash', 'Candle', 'Gallows', 'Hammer', 'Lantern', 'Oath', 'Pyre', 'Stake', 'Torch', 'Writ'],
+    groups: ['Brotherhood', 'Chapter', 'Crusade', 'Hunters', 'Inquisition', 'Judges', 'Order', 'Purgers', 'Vigil', 'Zealots'],
+  },
+  wizards_retinue: {
+    adjectives: ['Arcane', 'Astral', 'Forbidden', 'Gilded', 'Hollow', 'Illuminated', 'Obsidian', 'Sanctioned', 'Scholarly', 'Veiled'],
+    themes: ['Aether', 'Archive', 'Astrolabe', 'Grimoire', 'Hourglass', 'Ink', 'Lantern', 'Scroll', 'Sigil', 'Tome'],
+    groups: ['Apprentices', 'Cabals', 'Circle', 'Conclave', 'Expedition', 'Fellowship', 'Magisters', 'Retinue', 'Scholars', 'Seekers'],
+  },
+
+  // Verminkin
+  acolytes_of_plague: {
+    adjectives: ['Blighted', 'Censer-Swinging', 'Diseased', 'Festering', 'Mold-Crowned', 'Pestilent', 'Plague-Born', 'Putrid', 'Rotting', 'Spoiled'],
+    themes: ['Bile', 'Censer', 'Chapel', 'Contagion', 'Miasma', 'Mold', 'Plague', 'Pox', 'Pustule', 'Rot'],
+    groups: ['Acolytes', 'Choir', 'Congregation', 'Coven', 'Cult', 'Disciples', 'Flagellants', 'Priests', 'Procession', 'Zealots'],
+  },
+  rooftop_runners: {
+    adjectives: ['Cloaked', 'Dusk', 'Gutter', 'Moonlit', 'Night', 'Shadow', 'Silent', 'Smuggled', 'Swift', 'Whispering'],
+    themes: ['Chimney', 'Dagger', 'Eaves', 'Gargoyle', 'Hook', 'Rafter', 'Rooftop', 'Rope', 'Shingle', 'Vantage'],
+    groups: ['Assassins', 'Cutthroats', 'Gutter-Knives', 'Nightblades', 'Runners', 'Shadows', 'Skulkers', 'Smugglers', 'Stalkers', 'Thieves'],
+  },
+  sparkseer_coven: {
+    adjectives: ['Crackling', 'Frenzied', 'Goggled', 'Mad', 'Rattling', 'Scorched', 'Spark-Mad', 'Unstable', 'Volatile', 'Whirring'],
+    themes: ['Alchemy', 'Brass', 'Cog', 'Contraption', 'Fuse', 'Gear', 'Powder', 'Scrap', 'Spark', 'Workshop'],
+    groups: ['Artificers', 'Contraptioneers', 'Coven', 'Engineers', 'Inventors', 'Mek-Rats', 'Splicers', 'Tinkerers', 'Warlocks', 'Wreckers'],
+  },
+  merciless_tyrant: {
+    adjectives: ['Brutal', 'Cruel', 'Feral', 'Ironfang', 'Merciless', 'Raging', 'Savage', 'Slaver', 'Tyrant', 'Vicious'],
+    themes: ['Blood-Pit', 'Cage', 'Cleaver', 'Claw', 'Iron', 'Pit', 'Spike', 'Teeth', 'Warren', 'Whip'],
+    groups: ['Breakers', 'Claw-Pack', 'Enforcers', 'Horde', 'Maulers', 'Pack', 'Raiders', 'Storm-Rats', 'Warband', 'War-Pack'],
+  },
+
+  // Death Covens
+  aristocrats_of_blood: {
+    adjectives: ['Bloodcursed', 'Crimson', 'Decadent', 'Immortal', 'Midnight', 'Noble', 'Opulent', 'Scarlet', 'Velvet', 'Vampiric'],
+    themes: ['Banquet', 'Blood', 'Chalice', 'Court', 'Crimson', 'Goblet', 'Manor', 'Masquerade', 'Rose', 'Wine'],
+    groups: ['Aristocrats', 'Cabals', 'Court', 'Coven', 'Dynasty', 'Host', 'House', 'Knights', 'Lords', 'Nobility'],
+  },
+  rogue_necromancer: {
+    adjectives: ['Banished', 'Corpse-Bound', 'Cursed', 'Dark', 'Forbidden', 'Grave-Born', 'Outcast', 'Pale', 'Risen', 'Sinister'],
+    themes: ['Cadaver', 'Coffin', 'Corpse', 'Crypt', 'Embalming', 'Grave', 'Morgue', 'Ossuary', 'Shroud', 'Tomb'],
+    groups: ['Cabals', 'Coven', 'Embalmers', 'Exhumers', 'Grave-Robbers', 'Host', 'Necromancers', 'Procession', 'Risen', 'Servants'],
+  },
+  the_hunt_descends: {
+    adjectives: ['Feral', 'Frost', 'Howling', 'Lycan', 'Moonlit', 'Nocturnal', 'Northern', 'Ravenous', 'Timber', 'Wild'],
+    themes: ['Blood-Moon', 'Claw', 'Fang', 'Forest', 'Howl', 'Hunt', 'Moon', 'Pack', 'Pelt', 'Wolf'],
+    groups: ['Beasts', 'Bloodhounds', 'Hounds', 'Hunt', 'Hunters', 'Lords', 'Pack', 'Predators', 'Stalkers', 'Wolves'],
+  },
+  awakened_lord: {
+    adjectives: ['Ancient', 'Awakened', 'Barrow', 'Bronze', 'Dusty', 'Eternal', 'Forgotten', 'Ossified', 'Skeletal', 'Undying'],
+    themes: ['Barrow', 'Bone', 'Crown', 'Mound', 'Oath', 'Relic', 'Sarcophagus', 'Skull', 'Throne', 'Urn'],
+    groups: ['Guard', 'Host', 'Legion', 'Lords', 'Oathbound', 'Phalanx', 'Retinue', 'Sentinels', 'Wights', 'Warriors'],
+  },
+
+  // The Blighted Cloister
+  knights_militant: {
+    adjectives: ['Armoured', 'Blighted', 'Corrupt', 'Crusading', 'Festering', 'Iron', 'Militant', 'Pox-Plated', 'Rusted', 'Unholy'],
+    themes: ['Bastion', 'Flail', 'Glaive', 'Keep', 'Lance', 'Plate', 'Shield', 'Siege', 'Sword', 'Tower'],
+    groups: ['Chapter', 'Chevaliers', 'Crusade', 'Crusaders', 'Guard', 'Host', 'Knights', 'Order', 'Templars', 'Vanguard'],
+  },
+  priesthood_of_sorcerers: {
+    adjectives: ['Blasphemous', 'Blighted', 'Cursed', 'Dark', 'Heretical', 'Pestilent', 'Profane', 'Secluded', 'Unhallowed', 'Withered'],
+    themes: ['Grimoire', 'Ink', 'Liturgy', 'Manuscript', 'Miasma', 'Plague', 'Rune', 'Scriptorium', 'Scroll', 'Tome'],
+    groups: ['Choir', 'Circle', 'Conclave', 'Coven', 'Heretics', 'Order', 'Priesthood', 'Scribes', 'Sorcerers', 'Synod'],
+  },
+  the_anointed_one: {
+    adjectives: ['Abyssal', 'Anointed', 'Bloated', 'Demonic', 'Foul', 'Hell-Marked', 'Pestilent', 'Rot-Born', 'Tainted', 'Unholy'],
+    themes: ['Altar', 'Bile', 'Blight', 'Blood-Pact', 'Daemon', 'Pact', 'Plague', 'Rot', 'Sacrifice', 'Shrine'],
+    groups: ['Brood', 'Chosen', 'Cult', 'Daemons', 'Heraldry', 'Host', 'Legion', 'Pack', 'Swarm', 'Warhost'],
+  },
+  blessed_rabble: {
+    adjectives: ['Blessed', 'Frenzied', 'Infected', 'Leprous', 'Maddened', 'Martyred', 'Penitent', 'Ragged', 'Sore-Covered', 'Wretched'],
+    themes: ['Beggar', 'Bell', 'Crutch', 'Flail', 'Gutter', 'Martyr', 'Pox', 'Pulpit', 'Rag', 'Sore'],
+    groups: ['Brethren', 'Congregation', 'Crowd', 'Cultists', 'Flagellants', 'Flock', 'Mob', 'Pilgrims', 'Rabble', 'Saints'],
+  },
+};
