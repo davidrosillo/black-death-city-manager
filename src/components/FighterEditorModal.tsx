@@ -322,7 +322,7 @@ export const FighterEditorModal: React.FC<FighterEditorModalProps> = ({
               onClick={() =>
                 patchFighter((f) => ({
                   ...f,
-                  customName: generateFighterName(tpl.factionId),
+                  customName: generateFighterName(tpl.factionId, tpl.id),
                 }))
               }
               title="Generate d66 Name"

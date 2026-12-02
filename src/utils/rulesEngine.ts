@@ -1,4 +1,5 @@
 import {
+  BEAST_NAME_TABLES,
   FACTION_NAME_TABLES,
   FIGHTER_TEMPLATES,
   ORIGINS,
@@ -118,7 +119,11 @@ export function getStrongholdLevel(battlesFought: number): {
   return { level: 1, incomeExpr: '3d6x5', maxUpgrades: 0 };
 }
 
-export function generateFighterName(factionId: FactionId): string {
+export function generateFighterName(factionId: FactionId, templateId?: string): string {
+  if (templateId && BEAST_NAME_TABLES[templateId]) {
+    const beastList = BEAST_NAME_TABLES[templateId];
+    return beastList[Math.floor(Math.random() * beastList.length)];
+  }
   if (factionId === 'guild') {
     const t = FACTION_NAME_TABLES.guild;
     const first = t.firstNames[Math.floor(Math.random() * t.firstNames.length)];
@@ -657,7 +662,7 @@ export function createStarterFighter(
   return {
     instanceId: uid('ftr'),
     templateId,
-    customName: generateFighterName(tpl.factionId),
+    customName: generateFighterName(tpl.factionId, tpl.id),
     costOverride: options?.costOverride,
     meleeIds,
     rangedId,

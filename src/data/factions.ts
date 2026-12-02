@@ -1971,3 +1971,43 @@ export const FACTION_NAME_TABLES = {
     ],
   },
 };
+
+export const BEAST_NAME_TABLES: Record<string, string[]> = {
+  hunting_dog: [
+    'Bane', 'Barnaby', 'Bear', 'Bittertooth', 'Blackjaw', 'Bloodhound',
+    'Brutus', 'Cinder', 'Copper', 'Fletcher', 'Gallow', 'Gnaw',
+    'Grim', 'Hector', 'Jowler', 'Mastiff', 'Mire', 'Mutt',
+    'Nails', 'Rag', 'Riot', 'Rufus', 'Sable', 'Snarl',
+    'Stalker', 'Thorn', 'Tracker', 'Warden', 'Wulf', 'Vex',
+  ],
+  giant_rat: [
+    'Bitey', 'Blight-Tail', 'Chitter', 'Cinder-Fur', 'Crumb', 'Fester-Tooth',
+    'Filth-Paw', 'Gnaw-Bone', 'Gutter-King', 'Maggot-Snout', 'Mange', 'Mold-Back',
+    'Nibble', 'Plague-Whisker', 'Rat-King', 'Scab', 'Scurvy', 'Sewer-Tooth',
+    'Shredder', 'Squeak', 'Stitch', 'Tallow', 'Twitch', 'Vermin-Jaw', 'Wart',
+  ],
+  dire_bat: [
+    'Ash-Wing', 'Blood-Sucker', 'Cinder-Ear', 'Crypt-Flutter', 'Dark-Cloak', 'Dusk-Swoop',
+    'Echo', 'Fang-Glider', 'Gloom-Wing', 'Grave-Shrieker', 'Hollow-Cry', 'Midnight',
+    'Mire-Wing', 'Moon-Shadow', 'Night-Flap', 'Nocturne', 'Pale-Claw', 'Red-Eye',
+    'Screech', 'Shadow-Veil', 'Shriek', 'Soot-Wing', 'Vesper', 'Whisper-Wing',
+  ],
+  dire_wolf: [
+    'Ashen-Pelt', 'Black-Fang', 'Blood-Moon', 'Bone-Breaker', 'Cinder-Paw', 'Cold-Snout',
+    'Dread-Howl', 'Frost-Bite', 'Gloom-Pelt', 'Grave-Stalker', 'Grey-Mane', 'Grim-Jaw',
+    'Howler', 'Iron-Tooth', 'Mire-Wolf', 'Night-Runner', 'Pale-Eyes', 'Red-Maw',
+    'Scar-Flank', 'Shadow-Fang', 'Silver-Back', 'Snow-Blood', 'Timber-Maw', 'Winter-Bane',
+  ],
+  bloat_fly: [
+    'Abscess', 'Bile-Buzz', 'Blister-Wing', 'Bloat-Belly', 'Carrion-Drone', 'Cess-Wing',
+    'Corpulent', 'Droner', 'Fester-Eye', 'Filth-Buzz', 'Gorger', 'Grub-Mother',
+    'Hum-Rot', 'Maggot-Wing', 'Miasma', 'Mire-Buzz', 'Oozeling', 'Pox-Drone',
+    'Pus-Sac', 'Putrid-Hum', 'Rot-Wing', 'Sepsis', 'Swarm-Heart', 'Vile-Buzz',
+  ],
+  rotling: [
+    'Bile-Kin', 'Blister-Imp', 'Boil-Born', 'Canker', 'Chortle-Pox', 'Cinder-Sore',
+    'Drippy', 'Fester-Tot', 'Giggle-Rot', 'Grub-Spawn', 'Ichory', 'Lump',
+    'Maggot-Kin', 'Mire-Imp', 'Mucus', 'Ooze-Bab', 'Pimple', 'Plague-Mite',
+    'Pustule', 'Rot-Cheek', 'Scab-Imp', 'Slime-Foot', 'Spore-Ling', 'Squirm', 'Wart-Kin',
+  ],
+};
