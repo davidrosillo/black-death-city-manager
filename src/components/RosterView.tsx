@@ -4,6 +4,7 @@ import {
   CheckCircle2,
   Coins,
   Crown,
+  Dices,
   Download,
   Edit3,
   Plus,
@@ -23,6 +24,7 @@ import {
   calculateWarbandRating,
   createNewWarband,
   createStarterFighter,
+  generateWarbandName,
   getEffectiveFighterKeywords,
   getEffectiveFighterLimit,
   getEffectiveStats,
@@ -743,14 +745,26 @@ export const RosterView: React.FC<RosterViewProps> = ({
             <label className="field-label" htmlFor="new-wb-name">
               Warband Name
             </label>
-            <input
-              id="new-wb-name"
-              type="text"
-              placeholder="e.g. The Silver Crows"
-              value={newName}
-              onChange={(e) => setNewName(e.target.value)}
-              autoFocus
-            />
+            <div className="row-wrap">
+              <input
+                id="new-wb-name"
+                type="text"
+                placeholder="e.g. The Silver Crows"
+                value={newName}
+                onChange={(e) => setNewName(e.target.value)}
+                style={{ flex: 1 }}
+                autoFocus
+              />
+              <button
+                type="button"
+                className="btn"
+                onClick={() => setNewName(generateWarbandName(newFaction))}
+                title="Generate random warband name"
+                aria-label="Generate random warband name"
+              >
+                <Dices size={16} aria-hidden="true" />
+              </button>
+            </div>
           </div>
 
           <div className="field-group">
@@ -1099,13 +1113,25 @@ export const RosterView: React.FC<RosterViewProps> = ({
           <label className="field-label" htmlFor="rename-wb-input">
             Warband Name
           </label>
-          <input
-            id="rename-wb-input"
-            type="text"
-            value={renameValue}
-            onChange={(e) => setRenameValue(e.target.value)}
-            autoFocus
-          />
+          <div className="row-wrap">
+            <input
+              id="rename-wb-input"
+              type="text"
+              value={renameValue}
+              onChange={(e) => setRenameValue(e.target.value)}
+              style={{ flex: 1 }}
+              autoFocus
+            />
+            <button
+              type="button"
+              className="btn"
+              onClick={() => setRenameValue(generateWarbandName(activeWarband.factionId))}
+              title="Generate random warband name"
+              aria-label="Generate random warband name"
+            >
+              <Dices size={16} aria-hidden="true" />
+            </button>
+          </div>
         </div>
       </ModalDialog>
 

@@ -4,6 +4,7 @@ import {
   FIGHTER_TEMPLATES,
   ORIGINS,
   STRONGHOLD_UPGRADES,
+  WARBAND_NAME_TABLES,
 } from '../data/factions';
 import { RANK_THRESHOLDS } from '../data/campaignAndScenarios';
 import { SKILLS, SPELL_LORES } from '../data/spellsAndSkills';
@@ -142,6 +143,18 @@ export function generateFighterName(factionId: FactionId, templateId?: string): 
   const first = t.names[Math.floor(Math.random() * t.names.length)];
   const ep = t.epithets[Math.floor(Math.random() * t.epithets.length)];
   return `${first}, ${ep}`;
+}
+
+export function generateWarbandName(factionId: FactionId): string {
+  const table = WARBAND_NAME_TABLES[factionId] ?? WARBAND_NAME_TABLES.guild;
+  const pick = (arr: string[]) => arr[Math.floor(Math.random() * arr.length)];
+  const adj = pick(table.adjectives);
+  const theme = pick(table.themes);
+  const group = pick(table.groups);
+  const pattern = Math.floor(Math.random() * 3);
+  if (pattern === 0) return `The ${adj} ${theme} ${group}`;
+  if (pattern === 1) return `${group} of the ${adj} ${theme}`;
+  return `The ${adj} ${group}`;
 }
 
 export function getEffectiveFighterKeywords(fighter: OwnedFighter): string[] {

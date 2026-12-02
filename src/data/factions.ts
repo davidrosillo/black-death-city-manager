@@ -2011,3 +2011,71 @@ export const BEAST_NAME_TABLES: Record<string, string[]> = {
     'Pustule', 'Rot-Cheek', 'Scab-Imp', 'Slime-Foot', 'Spore-Ling', 'Squirm', 'Wart-Kin',
   ],
 };
+
+export const WARBAND_NAME_TABLES: Record<
+  string,
+  { adjectives: string[]; themes: string[]; groups: string[] }
+> = {
+  guild: {
+    adjectives: [
+      'Ashen', 'Black', 'Bleak', 'Broken', 'Cinder', 'Crimson', 'Gilded', 'Grim',
+      'Hollow', 'Iron', 'Pyre-Marked', 'Rusted', 'Silver', 'Weathered', 'Wrought',
+    ],
+    themes: [
+      'Altar', 'Bell', 'Cobble', 'Crow', 'Gallows', 'Guild', 'Hammer', 'Hourglass',
+      'Lantern', 'Ledger', 'Pike', 'Raven', 'Seal', 'Watchtower', 'Writ',
+    ],
+    groups: [
+      'Brotherhood', 'Chapter', 'Company', 'Cutthroats', 'Fellowship', 'Freeblades',
+      'Guard', 'Irregulars', 'Mercenaries', 'Patrol', 'Retinue', 'Syndicate',
+      'Vanguard', 'Watch', 'Zealots',
+    ],
+  },
+  verminkin: {
+    adjectives: [
+      'Blighted', 'Chittering', 'Filth-Born', 'Gnawing', 'Gutter', 'Maggot',
+      'Plague-Touched', 'Rotting', 'Rusted', 'Scabbed', 'Scurrying', 'Sewer',
+      'Spark-Mad', 'Tunnel', 'Vile',
+    ],
+    themes: [
+      'Bilge', 'Claw', 'Drain', 'Fang', 'Mire', 'Rat', 'Roof', 'Scrap',
+      'Silt', 'Sludge', 'Sump', 'Tail', 'Tooth', 'Warren', 'Warp-Glass',
+    ],
+    groups: [
+      'Brood', 'Clan', 'Coven', 'Cutthroats', 'Horde', 'Pack', 'Raiders',
+      'Runners', 'Scavengers', 'Scuttlers', 'Skulkers', 'Swarm', 'Syndicate',
+      'Tinkerers', 'Vermin',
+    ],
+  },
+  death_covens: {
+    adjectives: [
+      'Ashen', 'Bloodcursed', 'Bone', 'Crimson', 'Dread', 'Eternal', 'Frost',
+      'Grave', 'Hollow', 'Moonlit', 'Necrotic', 'Nocturnal', 'Obsidian', 'Pale',
+      'Sepulchral',
+    ],
+    themes: [
+      'Barrow', 'Blood', 'Casket', 'Crypt', 'Dire-Wolf', 'Gargoyle', 'Moon',
+      'Night', 'Ossuary', 'Shroud', 'Skull', 'Tomb', 'Urn', 'Vampire', 'Wight',
+    ],
+    groups: [
+      'Aristocrats', 'Cabal', 'Court', 'Coven', 'Guard', 'Host', 'House',
+      'Hunt', 'Legion', 'Lords', 'Procession', 'Retinue', 'Syndicate', 'Thralls', 'Watch',
+    ],
+  },
+  cloister: {
+    adjectives: [
+      'Anointed', 'Blighted', 'Bloated', 'Carrion', 'Corrupt', 'Festering',
+      'Miasmic', 'Penitent', 'Pestilent', 'Profane', 'Putrid', 'Rotting',
+      'Unhallowed', 'Unholy', 'Withered',
+    ],
+    themes: [
+      'Altar', 'Bell', 'Chalice', 'Cloister', 'Fly', 'Maggot', 'Mire',
+      'Plague', 'Pox', 'Pulpit', 'Relic', 'Rot', 'Scriptorium', 'Sore', 'Worm',
+    ],
+    groups: [
+      'Abbey', 'Apostles', 'Brotherhood', 'Choir', 'Congregation', 'Crusade',
+      'Cult', 'Flagellants', 'Hosts', 'Knights', 'Monks', 'Order', 'Priesthood',
+      'Rabble', 'Synod',
+    ],
+  },
+};
