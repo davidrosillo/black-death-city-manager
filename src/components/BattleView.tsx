@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useMemo, useRef, useState } from 'react';
 import {
   AlertOctagon,
   ArrowLeft,
@@ -108,6 +108,8 @@ export const BattleView: React.FC<BattleViewProps> = ({
   const [endResult, setEndResult] = useState<'win' | 'loss' | 'draw'>('win');
   const [treasuresClaimed, setTreasuresClaimed] = useState(0);
   const [battleToast, setBattleToast] = useState<string | null>(null);
+  const [killFeedbackId, setKillFeedbackId] = useState<string | null>(null);
+  const killFeedbackTimerRef = useRef<number | null>(null);
   const [showSummonModal, setShowSummonModal] = useState(false);
   const [dicePrompt, setDicePrompt] = useState<DicePromptRequest | null>(null);
 
@@ -1094,6 +1096,12 @@ export const BattleView: React.FC<BattleViewProps> = ({
                     {fs.escapedWithTreasure && (
                       <span className="badge badge-gold">Escaped w/ Treasure</span>
                     )}
+                    {fs.enemiesTakenDown > 0 && (
+                      <span className="badge badge-gold">
+                        <Skull size={12} aria-hidden="true" /> {fs.enemiesTakenDown}{' '}
+                        {fs.enemiesTakenDown === 1 ? 'Kill' : 'Kills'}
+                      </span>
+                    )}
                   </div>
                 </div>
 
@@ -1401,16 +1409,51 @@ export const BattleView: React.FC<BattleViewProps> = ({
 
                 <button
                   type="button"
-                  className="btn btn-sm"
-                  onClick={() =>
+                  className={killFeedbackId === f.instanceId ? 'btn btn-sm btn-gold' : 'btn btn-sm'}
+                  onClick={() => {
+                    const nextKills = fs.enemiesTakenDown + 1;
                     patchFighterBattle(f.instanceId, (x) => ({
                       ...x,
                       enemiesTakenDown: x.enemiesTakenDown + 1,
-                    }))
-                  }
+                    }));
+                    setKillFeedbackId(f.instanceId);
+                    if (killFeedbackTimerRef.current !== null) {
+                      window.clearTimeout(killFeedbackTimerRef.current);
+                    }
+                    killFeedbackTimerRef.current = window.setTimeout(() => {
+                      setKillFeedbackId((cur) => (cur === f.instanceId ? null : cur));
+                    }, 1800);
+                    setBattleToast(
+                      `${f.customName || tpl.name}: +1 Enemy Down (Total: ${nextKills})`
+                    );
+                  }}
                 >
-                  +1 Enemy Down
+                  {killFeedbackId === f.instanceId
+                    ? `✓ +1 Kill (${fs.enemiesTakenDown})`
+                    : fs.enemiesTakenDown > 0
+                    ? `+1 Enemy Down (${fs.enemiesTakenDown})`
+                    : '+1 Enemy Down'}
                 </button>
+                {fs.enemiesTakenDown > 0 && (
+                  <button
+                    type="button"
+                    className="btn btn-sm btn-ghost"
+                    aria-label="Undo 1 enemy down"
+                    title="Undo 1 enemy down"
+                    onClick={() => {
+                      const nextKills = Math.max(0, fs.enemiesTakenDown - 1);
+                      patchFighterBattle(f.instanceId, (x) => ({
+                        ...x,
+                        enemiesTakenDown: Math.max(0, x.enemiesTakenDown - 1),
+                      }));
+                      setBattleToast(
+                        `${f.customName || tpl.name}: Kills adjusted to ${nextKills}`
+                      );
+                    }}
+                  >
+                    -1
+                  </button>
+                )}
 
                 {tpl.transformsToForm && (
                   <button
