@@ -352,6 +352,8 @@ export interface FighterBattleState {
   inReserve?: boolean;
 }
 
+export type BattleActionSnapshot = Omit<ActiveBattleState, 'actionHistory' | 'roundHistory'>;
+
 export interface ActiveBattleState {
   id: string;
   startedAt: string;
@@ -387,6 +389,53 @@ export interface ActiveBattleState {
     fighterStates: Record<string, FighterBattleState>;
     summonedFighters: ActiveBattleState['summonedFighters'];
   }[];
+  actionHistory?: BattleActionSnapshot[];
+}
+
+export interface FinishedBattlePayload {
+  result: 'win' | 'loss' | 'draw';
+  scenarioId: string;
+  scenarioName: string;
+  opponentName: string;
+  opponentRating: number;
+  myMarks: number;
+  opponentMarks: number;
+  takenDownFighterIds: string[];
+  enemiesTakenDownByFighter: Record<string, number>;
+  scenarioBonusXpByFighter: Record<string, number>;
+  treasuresClaimed: number;
+  underdogSilverBounty: boolean;
+  wonExplorationReroll: boolean;
+}
+
+export interface ActiveAftermathState {
+  payload: FinishedBattlePayload;
+  step: number;
+  result: 'win' | 'loss' | 'draw';
+  takenDownIds: string[];
+  killsMap: Record<string, number>;
+  treasures: number;
+  prizeHoldingId: string | null;
+  injuryResolvedIds: string[];
+  injurySnapshots: Record<string, OwnedFighter>;
+  injuryLog: string[];
+  xpAwarded: boolean;
+  xpPreSnapshot?: Record<string, { experience: number; pendingAdvances: number }>;
+  xpLog: string[];
+  manualXpRolls: Record<string, { surv: number; loss: number; fast: number }>;
+  explorePartyIds: string[];
+  exploreLog: string[];
+  scoutingDone: boolean;
+  incomeDone: boolean;
+  incomePreSnapshot?: {
+    silver: number;
+    jarsOfLeeches: number;
+    holdings: OwnedHolding[];
+    stash: StashGearEntry[];
+  };
+  incomeLog: string[];
+  downtimeLog: string[];
+  manualIncomeSilver: number;
 }
 
 export interface BattleRecord {
@@ -416,6 +465,7 @@ export interface Warband {
   holdings: OwnedHolding[];
   fighters: OwnedFighter[];
   activeBattle: ActiveBattleState | null;
+  activeAftermath?: ActiveAftermathState | null;
   campaignLog: BattleRecord[];
   tallies: {
     holyRelicsUndeadDemonKills: number;

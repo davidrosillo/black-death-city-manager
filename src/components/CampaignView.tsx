@@ -24,10 +24,15 @@ import {
   INJURY_TABLE,
   RELICS_TABLE,
 } from '../data/campaignAndScenarios';
-import type { FinishedBattlePayload } from './BattleView';
 import { DicePromptModal, type DicePromptRequest } from './DicePromptModal';
 import { ModalDialog } from './ModalDialog';
-import type { OwnedHolding, StashGearEntry, Warband } from '../types/game';
+import type {
+  ActiveAftermathState,
+  OwnedFighter,
+  OwnedHolding,
+  StashGearEntry,
+  Warband,
+} from '../types/game';
 import {
   calculateWarbandRating,
   getEffectiveFighterKeywords,
@@ -42,52 +47,128 @@ import {
 
 interface CampaignViewProps {
   warband: Warband;
-  pendingAftermath: FinishedBattlePayload | null;
-  onClearPendingAftermath: () => void;
   onUpdateWarband: (updater: (wb: Warband) => Warband) => void;
   onGoToRoster: () => void;
+  onReturnToBattle: () => void;
 }
+
+const createEmptyAftermath = (): ActiveAftermathState => ({
+  payload: {
+    result: 'win',
+    scenarioId: '',
+    scenarioName: 'Skirmish',
+    opponentName: 'Opponent',
+    opponentRating: 0,
+    myMarks: 0,
+    opponentMarks: 0,
+    takenDownFighterIds: [],
+    enemiesTakenDownByFighter: {},
+    scenarioBonusXpByFighter: {},
+    treasuresClaimed: 0,
+    underdogSilverBounty: false,
+    wonExplorationReroll: false,
+  },
+  step: 1,
+  result: 'win',
+  takenDownIds: [],
+  killsMap: {},
+  treasures: 0,
+  prizeHoldingId: null,
+  injuryResolvedIds: [],
+  injurySnapshots: {},
+  injuryLog: [],
+  xpAwarded: false,
+  xpLog: [],
+  manualXpRolls: {},
+  explorePartyIds: [],
+  exploreLog: [],
+  scoutingDone: false,
+  incomeDone: false,
+  incomeLog: [],
+  downtimeLog: [],
+  manualIncomeSilver: 0,
+});
 
 export const CampaignView: React.FC<CampaignViewProps> = ({
   warband,
-  pendingAftermath,
-  onClearPendingAftermath,
   onUpdateWarband,
   onGoToRoster,
+  onReturnToBattle,
 }) => {
-  const [subMode, setSubMode] = useState<'overview' | 'aftermath'>(
-    pendingAftermath ? 'aftermath' : 'overview'
-  );
-  const [aftermathStep, setAftermathStep] = useState<number>(1);
+  const af = warband.activeAftermath ?? null;
+  const [subMode, setSubMode] = useState<'overview' | 'aftermath'>(af ? 'aftermath' : 'overview');
   const [showAddHoldingModal, setShowAddHoldingModal] = useState(false);
   const [showUpgradeModal, setShowUpgradeModal] = useState(false);
-
-  const [afResult, setAfResult] = useState<'win' | 'loss' | 'draw'>(
-    pendingAftermath?.result ?? 'win'
-  );
-  const [afTakenDownIds, setAfTakenDownIds] = useState<string[]>(
-    pendingAftermath?.takenDownFighterIds ?? []
-  );
-  const [afKillsMap, setAfKillsMap] = useState<Record<string, number>>(
-    pendingAftermath?.enemiesTakenDownByFighter ?? {}
-  );
-  const [afTreasures, setAfTreasures] = useState<number>(
-    pendingAftermath?.treasuresClaimed ?? 0
-  );
-  const [prizeHoldingId, setPrizeHoldingId] = useState<string | null>(null);
-  const [injuryLog, setInjuryLog] = useState<string[]>([]);
-  const [xpLog, setXpLog] = useState<string[]>([]);
-  const [explorePartyIds, setExplorePartyIds] = useState<string[]>([]);
-  const [exploreLog, setExploreLog] = useState<string[]>([]);
-  const [incomeLog, setIncomeLog] = useState<string[]>([]);
-  const [downtimeLog, setDowntimeLog] = useState<string[]>([]);
-  const [scoutingDone, setScoutingDone] = useState(false);
-  const [incomeDone, setIncomeDone] = useState(false);
   const [dicePrompt, setDicePrompt] = useState<DicePromptRequest | null>(null);
-  const [manualXpRolls, setManualXpRolls] = useState<
-    Record<string, { surv: number; loss: number; fast: number }>
-  >({});
-  const [manualIncomeSilver, setManualIncomeSilver] = useState<number>(0);
+
+  const curAf = af ?? createEmptyAftermath();
+  const aftermathStep = curAf.step;
+  const afResult = curAf.result;
+  const afTakenDownIds = curAf.takenDownIds;
+  const afKillsMap = curAf.killsMap;
+  const afTreasures = curAf.treasures;
+  const prizeHoldingId = curAf.prizeHoldingId;
+  const injuryLog = curAf.injuryLog;
+  const xpLog = curAf.xpLog;
+  const explorePartyIds = curAf.explorePartyIds;
+  const exploreLog = curAf.exploreLog;
+  const incomeLog = curAf.incomeLog;
+  const downtimeLog = curAf.downtimeLog;
+  const scoutingDone = curAf.scoutingDone;
+  const incomeDone = curAf.incomeDone;
+  const manualXpRolls = curAf.manualXpRolls;
+  const manualIncomeSilver = curAf.manualIncomeSilver;
+
+  const patchAftermath = (fn: (cur: ActiveAftermathState) => ActiveAftermathState) => {
+    onUpdateWarband((wb) => ({
+      ...wb,
+      activeAftermath: fn(wb.activeAftermath ?? createEmptyAftermath()),
+    }));
+  };
+
+  const setAftermathStep = (valOrFn: number | ((s: number) => number)) =>
+    patchAftermath((cur) => ({
+      ...cur,
+      step: typeof valOrFn === 'function' ? valOrFn(cur.step) : valOrFn,
+    }));
+  const setAfResult = (result: 'win' | 'loss' | 'draw') =>
+    patchAftermath((cur) => ({ ...cur, result }));
+  const setAfTakenDownIds = (valOrFn: string[] | ((prev: string[]) => string[])) =>
+    patchAftermath((cur) => ({
+      ...cur,
+      takenDownIds: typeof valOrFn === 'function' ? valOrFn(cur.takenDownIds) : valOrFn,
+    }));
+  const setAfKillsMap = (
+    valOrFn:
+      | Record<string, number>
+      | ((prev: Record<string, number>) => Record<string, number>)
+  ) =>
+    patchAftermath((cur) => ({
+      ...cur,
+      killsMap: typeof valOrFn === 'function' ? valOrFn(cur.killsMap) : valOrFn,
+    }));
+  const setAfTreasures = (treasures: number) =>
+    patchAftermath((cur) => ({ ...cur, treasures }));
+  const setPrizeHoldingId = (prizeHoldingId: string | null) =>
+    patchAftermath((cur) => ({ ...cur, prizeHoldingId }));
+  const setExplorePartyIds = (valOrFn: string[] | ((prev: string[]) => string[])) =>
+    patchAftermath((cur) => ({
+      ...cur,
+      explorePartyIds: typeof valOrFn === 'function' ? valOrFn(cur.explorePartyIds) : valOrFn,
+    }));
+  const setManualXpRolls = (
+    valOrFn:
+      | Record<string, { surv: number; loss: number; fast: number }>
+      | ((
+          prev: Record<string, { surv: number; loss: number; fast: number }>
+        ) => Record<string, { surv: number; loss: number; fast: number }>)
+  ) =>
+    patchAftermath((cur) => ({
+      ...cur,
+      manualXpRolls: typeof valOrFn === 'function' ? valOrFn(cur.manualXpRolls) : valOrFn,
+    }));
+  const setManualIncomeSilver = (manualIncomeSilver: number) =>
+    patchAftermath((cur) => ({ ...cur, manualIncomeSilver }));
 
   const stronghold = STRONGHOLDS[warband.strongholdId];
   const shLevel = getStrongholdLevel(warband.battlesFought);
@@ -178,19 +259,73 @@ export const CampaignView: React.FC<CampaignViewProps> = ({
     return entry;
   };
 
+  const recordInjuryUpdate = (
+    wb: Warband,
+    fighterId: string,
+    preFighter: OwnedFighter,
+    nextFighters: OwnedFighter[],
+    msg: string
+  ): Warband => {
+    const cur = wb.activeAftermath ?? createEmptyAftermath();
+    return {
+      ...wb,
+      fighters: nextFighters,
+      activeAftermath: {
+        ...cur,
+        injuryResolvedIds: cur.injuryResolvedIds.includes(fighterId)
+          ? cur.injuryResolvedIds
+          : [...cur.injuryResolvedIds, fighterId],
+        injurySnapshots: {
+          ...cur.injurySnapshots,
+          [fighterId]: cur.injurySnapshots[fighterId] ?? preFighter,
+        },
+        injuryLog: [msg, ...cur.injuryLog],
+        takenDownIds: cur.takenDownIds.filter((id) => id !== fighterId),
+      },
+    };
+  };
+
+  const undoInjuryForFighter = (fighterId: string) => {
+    onUpdateWarband((wb) => {
+      const cur = wb.activeAftermath;
+      if (!cur) return wb;
+      const snap = cur.injurySnapshots[fighterId];
+      if (!snap) return wb;
+      const exists = wb.fighters.some((x) => x.instanceId === fighterId);
+      const nextFighters = exists
+        ? wb.fighters.map((x) => (x.instanceId === fighterId ? snap : x))
+        : [...wb.fighters, snap];
+      const { [fighterId]: _removed, ...restSnaps } = cur.injurySnapshots;
+      return {
+        ...wb,
+        fighters: nextFighters,
+        activeAftermath: {
+          ...cur,
+          injuryResolvedIds: cur.injuryResolvedIds.filter((id) => id !== fighterId),
+          injurySnapshots: restSnaps,
+          takenDownIds: cur.takenDownIds.includes(fighterId)
+            ? cur.takenDownIds
+            : [...cur.takenDownIds, fighterId],
+          injuryLog: [`Undid injury roll for ${snap.customName}.`, ...cur.injuryLog],
+        },
+      };
+    });
+  };
+
   const applyStandardInjury = (
     fighterId: string,
     r: number,
     permRoll?: number
   ) => {
     const entry = lookupInjuryEntry(r);
-    let msg = '';
     onUpdateWarband((wb) => {
       let nextFighters = [...wb.fighters];
       const idx = nextFighters.findIndex((x) => x.instanceId === fighterId);
       if (idx === -1) return wb;
-      const target = { ...nextFighters[idx] };
+      const preFighter = nextFighters[idx];
+      const target = { ...preFighter };
       const kws = getEffectiveFighterKeywords(target);
+      let msg = '';
 
       if (entry.id === 'killed') {
         if (target.itemIds.includes('cur_ivory_memento_mori')) {
@@ -245,11 +380,8 @@ export const CampaignView: React.FC<CampaignViewProps> = ({
         msg = `${target.customName}: d66=${r} Full Recovery.`;
       }
 
-      return { ...wb, fighters: nextFighters };
+      return recordInjuryUpdate(wb, fighterId, preFighter, nextFighters, msg);
     });
-
-    setInjuryLog((prev) => [msg, ...prev]);
-    setAfTakenDownIds((prev) => prev.filter((id) => id !== fighterId));
   };
 
   const rollInjuryForFighter = (fighterId: string) => {
@@ -266,17 +398,17 @@ export const CampaignView: React.FC<CampaignViewProps> = ({
         mode: 'd6',
         describe: ([r]) => (r <= 2 ? `d6 = ${r} → KILLED` : `d6 = ${r} → Full Recovery`),
         onConfirm: ([r]) => {
-          let msg = '';
-          onUpdateWarband((wb) => ({
-            ...wb,
-            fighters: r <= 2 ? wb.fighters.filter((x) => x.instanceId !== fighterId) : wb.fighters,
-          }));
-          msg =
-            r <= 2
-              ? `${f.customName} (Beast): d6=${r} -> KILLED.`
-              : `${f.customName} (Beast): d6=${r} -> Full Recovery.`;
-          setInjuryLog((prev) => [msg, ...prev]);
-          setAfTakenDownIds((prev) => prev.filter((id) => id !== fighterId));
+          onUpdateWarband((wb) => {
+            const pre = wb.fighters.find((x) => x.instanceId === fighterId);
+            if (!pre) return wb;
+            const nextFighters =
+              r <= 2 ? wb.fighters.filter((x) => x.instanceId !== fighterId) : wb.fighters;
+            const msg =
+              r <= 2
+                ? `${f.customName} (Beast): d6=${r} -> KILLED.`
+                : `${f.customName} (Beast): d6=${r} -> Full Recovery.`;
+            return recordInjuryUpdate(wb, fighterId, pre, nextFighters, msg);
+          });
         },
       });
       return;
@@ -301,32 +433,30 @@ export const CampaignView: React.FC<CampaignViewProps> = ({
               mode: 'd3',
               describe: ([miss]) => `d3 = ${miss} → Slumbers for ${miss} battle(s).`,
               onConfirm: ([miss]) => {
-                onUpdateWarband((wb) => ({
-                  ...wb,
-                  fighters: wb.fighters.map((x) =>
+                onUpdateWarband((wb) => {
+                  const pre = wb.fighters.find((x) => x.instanceId === fighterId);
+                  if (!pre) return wb;
+                  const nextFighters = wb.fighters.map((x) =>
                     x.instanceId === fighterId ? { ...x, missesNextBattles: miss } : x
-                  ),
-                }));
-                setInjuryLog((prev) => [
-                  `${f.customName} (Immortal Slumber): d6=1 -> Slumbers for ${miss} battle(s).`,
-                  ...prev,
-                ]);
-                setAfTakenDownIds((prev) => prev.filter((id) => id !== fighterId));
+                  );
+                  const msg = `${f.customName} (Immortal Slumber): d6=1 -> Slumbers for ${miss} battle(s).`;
+                  return recordInjuryUpdate(wb, fighterId, pre, nextFighters, msg);
+                });
               },
             });
             return;
           }
-          onUpdateWarband((wb) => ({
-            ...wb,
-            fighters: r === 1 ? wb.fighters.filter((x) => x.instanceId !== fighterId) : wb.fighters,
-          }));
-          setInjuryLog((prev) => [
-            r === 1
-              ? `${f.customName} (Skeleton/Thrall): d6=1 -> Laid to Rest (Killed).`
-              : `${f.customName} (Skeleton/Thrall): d6=${r} -> Full Recovery.`,
-            ...prev,
-          ]);
-          setAfTakenDownIds((prev) => prev.filter((id) => id !== fighterId));
+          onUpdateWarband((wb) => {
+            const pre = wb.fighters.find((x) => x.instanceId === fighterId);
+            if (!pre) return wb;
+            const nextFighters =
+              r === 1 ? wb.fighters.filter((x) => x.instanceId !== fighterId) : wb.fighters;
+            const msg =
+              r === 1
+                ? `${f.customName} (Skeleton/Thrall): d6=1 -> Laid to Rest (Killed).`
+                : `${f.customName} (Skeleton/Thrall): d6=${r} -> Full Recovery.`;
+            return recordInjuryUpdate(wb, fighterId, pre, nextFighters, msg);
+          });
         },
       });
       return;
@@ -344,26 +474,25 @@ export const CampaignView: React.FC<CampaignViewProps> = ({
             ? `d6 = ${r} → Fractured Essence (misses next battle)`
             : `d6 = ${r} → Unharmed`,
         onConfirm: ([r]) => {
-          onUpdateWarband((wb) => ({
-            ...wb,
-            fighters:
+          onUpdateWarband((wb) => {
+            const pre = wb.fighters.find((x) => x.instanceId === fighterId);
+            if (!pre) return wb;
+            const nextFighters =
               r === 1
                 ? wb.fighters.filter((x) => x.instanceId !== fighterId)
                 : r <= 3
                 ? wb.fighters.map((x) =>
                     x.instanceId === fighterId ? { ...x, missesNextBattles: 1 } : x
                   )
-                : wb.fighters,
-          }));
-          setInjuryLog((prev) => [
-            r === 1
-              ? `${f.customName} (Demon): d6=1 -> Banished (Killed).`
-              : r <= 3
-              ? `${f.customName} (Demon): d6=${r} -> Fractured Essence (misses next battle).`
-              : `${f.customName} (Demon): d6=${r} -> Unharmed.`,
-            ...prev,
-          ]);
-          setAfTakenDownIds((prev) => prev.filter((id) => id !== fighterId));
+                : wb.fighters;
+            const msg =
+              r === 1
+                ? `${f.customName} (Demon): d6=1 -> Banished (Killed).`
+                : r <= 3
+                ? `${f.customName} (Demon): d6=${r} -> Fractured Essence (misses next battle).`
+                : `${f.customName} (Demon): d6=${r} -> Unharmed.`;
+            return recordInjuryUpdate(wb, fighterId, pre, nextFighters, msg);
+          });
         },
       });
       return;
@@ -413,20 +542,28 @@ export const CampaignView: React.FC<CampaignViewProps> = ({
   };
 
   const awardAllExperience = () => {
-    const logs: string[] = [];
     onUpdateWarband((wb) => {
+      const cur = wb.activeAftermath ?? createEmptyAftermath();
+      if (cur.xpAwarded) return wb;
+      const logs: string[] = [];
+      const preSnap: Record<string, { experience: number; pendingAdvances: number }> = {};
+
       const nextFighters = wb.fighters.map((f) => {
+        preSnap[f.instanceId] = {
+          experience: f.experience,
+          pendingAdvances: f.pendingAdvances ?? 0,
+        };
         const kws = getEffectiveFighterKeywords(f);
         if (kws.includes('Thrall') || kws.includes('Beast')) {
           logs.push(`${f.customName}: Thrall/Beast (earns no XP).`);
           return f;
         }
         const oldRank = getFighterRank(f.experience);
-        const entry = manualXpRolls[f.instanceId];
+        const entry = cur.manualXpRolls[f.instanceId];
         const surv = entry?.surv ?? 1;
-        const lessons = afResult === 'loss' ? (entry?.loss ?? 1) : 0;
-        const killsXp = (afKillsMap[f.instanceId] ?? 0) * 5;
-        const scenarioXp = pendingAftermath?.scenarioBonusXpByFighter?.[f.instanceId] ?? 0;
+        const lessons = cur.result === 'loss' ? (entry?.loss ?? 1) : 0;
+        const killsXp = (cur.killsMap[f.instanceId] ?? 0) * 5;
+        const scenarioXp = cur.payload.scenarioBonusXpByFighter?.[f.instanceId] ?? 0;
         const fastLearner = f.skillIds.includes('vet_fast_learner') ? (entry?.fast ?? 1) : 0;
         const gained = surv + lessons + killsXp + scenarioXp + fastLearner;
         const newExp = f.experience + gained;
@@ -448,9 +585,44 @@ export const CampaignView: React.FC<CampaignViewProps> = ({
           pendingAdvances: (f.pendingAdvances ?? 0) + rankDiff,
         };
       });
-      return { ...wb, fighters: nextFighters };
+
+      return {
+        ...wb,
+        fighters: nextFighters,
+        activeAftermath: {
+          ...cur,
+          xpAwarded: true,
+          xpPreSnapshot: preSnap,
+          xpLog: logs,
+        },
+      };
     });
-    setXpLog(logs);
+  };
+
+  const undoAwardExperience = () => {
+    onUpdateWarband((wb) => {
+      const cur = wb.activeAftermath;
+      if (!cur || !cur.xpAwarded || !cur.xpPreSnapshot) return wb;
+      const snap = cur.xpPreSnapshot;
+      return {
+        ...wb,
+        fighters: wb.fighters.map((f) => {
+          const prev = snap[f.instanceId];
+          if (!prev) return f;
+          return {
+            ...f,
+            experience: prev.experience,
+            pendingAdvances: prev.pendingAdvances,
+          };
+        }),
+        activeAftermath: {
+          ...cur,
+          xpAwarded: false,
+          xpPreSnapshot: undefined,
+          xpLog: ['XP award undone (restored previous XP & pending advances).'],
+        },
+      };
+    });
   };
 
   const rollExploration = () => {
@@ -481,6 +653,7 @@ export const CampaignView: React.FC<CampaignViewProps> = ({
         let summary = `Exploration d66 = ${r}: ${ev?.name ?? ''} — ${ev?.description ?? ''}`;
 
         onUpdateWarband((wb) => {
+          const cur = wb.activeAftermath ?? createEmptyAftermath();
           let next = { ...wb };
           if (r >= 21 && r <= 36) {
             const res = resolveCuriosityGrant(next);
@@ -492,7 +665,7 @@ export const CampaignView: React.FC<CampaignViewProps> = ({
             next = { ...res.nextWb, silver: res.nextWb.silver + s.total };
             summary += ` -> +${s.total}s (${s.detail}) and ${res.text}`;
           } else if (r >= 62 && r <= 64) {
-            const nonBeasts = explorePartyIds.filter(
+            const nonBeasts = cur.explorePartyIds.filter(
               (id) =>
                 getTemplate(wb.fighters.find((f) => f.instanceId === id)?.templateId ?? '')?.role !==
                 'Beast'
@@ -502,18 +675,30 @@ export const CampaignView: React.FC<CampaignViewProps> = ({
             next = { ...next, silver: next.silver + total };
             summary += ` -> +${total}s for ${Math.max(1, nonBeasts)} non-Beast explorer(s).`;
           }
-          return next;
+          return {
+            ...next,
+            activeAftermath: {
+              ...cur,
+              exploreLog: [summary, ...cur.exploreLog],
+              scoutingDone: true,
+            },
+          };
         });
-
-        setExploreLog((prev) => [summary, ...prev]);
-        setScoutingDone(true);
       },
     });
   };
 
   const collectAllIncome = () => {
-    const logs: string[] = [];
     onUpdateWarband((wb) => {
+      const cur = wb.activeAftermath ?? createEmptyAftermath();
+      if (cur.incomeDone) return wb;
+      const logs: string[] = [];
+      const incomePreSnapshot = {
+        silver: wb.silver,
+        jarsOfLeeches: wb.jarsOfLeeches,
+        holdings: wb.holdings,
+        stash: wb.stash,
+      };
       let next = { ...wb };
       let gainedSilver = 0;
 
@@ -522,18 +707,18 @@ export const CampaignView: React.FC<CampaignViewProps> = ({
       gainedSilver += shRoll.total;
       logs.push(`Stronghold (${stronghold?.name} Lv.${shLvl.level}): +${shRoll.total}s (${shRoll.detail})`);
 
-      if (afResult === 'loss' && wb.strongholdUpgradeIds.includes('bc_alms_box')) {
+      if (cur.result === 'loss' && wb.strongholdUpgradeIds.includes('bc_alms_box')) {
         const alms = rollExpr('3d6');
         gainedSilver += alms.total;
         logs.push(`Alms Box (loss): +${alms.total}s`);
       }
 
-      if (afTreasures > 0) {
-        const expr = pendingAftermath?.scenarioId === 'the_chapel' ? 'd6x5' : 'd3x5';
+      if (cur.treasures > 0) {
+        const expr = cur.payload.scenarioId === 'the_chapel' ? 'd6x5' : 'd3x5';
         let tTotal = 0;
-        for (let i = 0; i < afTreasures; i++) tTotal += rollExpr(expr).total;
+        for (let i = 0; i < cur.treasures; i++) tTotal += rollExpr(expr).total;
         gainedSilver += tTotal;
-        logs.push(`Claimed Treasures (${afTreasures}× ${expr}): +${tTotal}s`);
+        logs.push(`Claimed Treasures (${cur.treasures}× ${expr}): +${tTotal}s`);
       }
 
       const updatedHoldings: OwnedHolding[] = [];
@@ -678,17 +863,44 @@ export const CampaignView: React.FC<CampaignViewProps> = ({
 
       next.holdings = updatedHoldings;
       next.silver += gainedSilver;
-      return next;
+      return {
+        ...next,
+        activeAftermath: {
+          ...cur,
+          incomeDone: true,
+          incomePreSnapshot,
+          incomeLog: logs,
+        },
+      };
     });
-    setIncomeLog(logs);
-    setIncomeDone(true);
+  };
+
+  const undoIncomeCollection = () => {
+    onUpdateWarband((wb) => {
+      const cur = wb.activeAftermath;
+      if (!cur || !cur.incomeDone || !cur.incomePreSnapshot) return wb;
+      const snap = cur.incomePreSnapshot;
+      return {
+        ...wb,
+        silver: snap.silver,
+        jarsOfLeeches: snap.jarsOfLeeches,
+        holdings: snap.holdings,
+        stash: snap.stash,
+        activeAftermath: {
+          ...cur,
+          incomeDone: false,
+          incomePreSnapshot: undefined,
+          incomeLog: ['Income collection undone (restored silver, holdings & stash).'],
+        },
+      };
+    });
   };
 
   const recuperateAllInjuries = () => {
-    const logs: string[] = [];
-    onUpdateWarband((wb) => ({
-      ...wb,
-      fighters: wb.fighters.map((f) => {
+    onUpdateWarband((wb) => {
+      const cur = wb.activeAftermath ?? createEmptyAftermath();
+      const logs: string[] = [];
+      const nextFighters = wb.fighters.map((f) => {
         if (f.injuries.length === 0) return f;
         const remaining = f.injuries.filter((inj) => {
           if (inj.permanent) return true;
@@ -701,9 +913,16 @@ export const CampaignView: React.FC<CampaignViewProps> = ({
           return true;
         });
         return { ...f, injuries: remaining };
-      }),
-    }));
-    setDowntimeLog((prev) => [...logs, ...prev]);
+      });
+      return {
+        ...wb,
+        fighters: nextFighters,
+        activeAftermath: {
+          ...cur,
+          downtimeLog: [...logs, ...cur.downtimeLog],
+        },
+      };
+    });
   };
 
   const leechFighter = (fighterId: string) => {
@@ -716,49 +935,63 @@ export const CampaignView: React.FC<CampaignViewProps> = ({
       mode: 'd6',
       describe: ([r]) => (r >= 4 ? `d6 = ${r} → Removed 1 Black Rot!` : `d6 = ${r} → No effect.`),
       onConfirm: ([r]) => {
-        onUpdateWarband((wb) => ({
-          ...wb,
-          jarsOfLeeches: Math.max(0, wb.jarsOfLeeches - 1),
-          fighters: wb.fighters.map((x) =>
-            x.instanceId === fighterId && r >= 4
-              ? { ...x, blackRot: Math.max(0, x.blackRot - 1) }
-              : x
-          ),
-        }));
-        setDowntimeLog((prev) => [
-          `Leech ${f.customName}: d6=${r} -> ${r >= 4 ? 'Removed 1 Black Rot!' : 'No effect (1-3).'}`,
-          ...prev,
-        ]);
+        onUpdateWarband((wb) => {
+          const cur = wb.activeAftermath ?? createEmptyAftermath();
+          const msg = `Leech ${f.customName}: d6=${r} -> ${
+            r >= 4 ? 'Removed 1 Black Rot!' : 'No effect (1-3).'
+          }`;
+          return {
+            ...wb,
+            jarsOfLeeches: Math.max(0, wb.jarsOfLeeches - 1),
+            fighters: wb.fighters.map((x) =>
+              x.instanceId === fighterId && r >= 4
+                ? { ...x, blackRot: Math.max(0, x.blackRot - 1) }
+                : x
+            ),
+            activeAftermath: {
+              ...cur,
+              downtimeLog: [msg, ...cur.downtimeLog],
+            },
+          };
+        });
       },
     });
   };
 
+  const cancelAftermathToBattle = () => {
+    onUpdateWarband((wb) => ({ ...wb, activeAftermath: null }));
+    onReturnToBattle();
+  };
+
   const commitAftermath = () => {
-    onUpdateWarband((wb) => ({
-      ...wb,
-      battlesFought: wb.battlesFought + 1,
-      activeBattle: null,
-      fighters: wb.fighters.map((f) => ({
-        ...f,
-        missesNextBattles: Math.max(0, f.missesNextBattles - 1),
-      })),
-      campaignLog: [
-        {
-          id: uid('log'),
-          date: new Date().toISOString().slice(0, 10),
-          opponentName: pendingAftermath?.opponentName ?? 'Opponent',
-          opponentRating: pendingAftermath?.opponentRating,
-          scenarioName: pendingAftermath?.scenarioName ?? 'Scenario',
-          result: afResult,
-          myMarks: pendingAftermath?.myMarks ?? 0,
-          opponentMarks: pendingAftermath?.opponentMarks ?? 0,
-          silverEarned: 0,
-          notes: `WR after battle: ${calculateWarbandRating(wb)}`,
-        },
-        ...wb.campaignLog,
-      ],
-    }));
-    onClearPendingAftermath();
+    onUpdateWarband((wb) => {
+      const cur = wb.activeAftermath ?? createEmptyAftermath();
+      return {
+        ...wb,
+        battlesFought: wb.battlesFought + 1,
+        activeBattle: null,
+        activeAftermath: null,
+        fighters: wb.fighters.map((f) => ({
+          ...f,
+          missesNextBattles: Math.max(0, f.missesNextBattles - 1),
+        })),
+        campaignLog: [
+          {
+            id: uid('log'),
+            date: new Date().toISOString().slice(0, 10),
+            opponentName: cur.payload.opponentName || 'Opponent',
+            opponentRating: cur.payload.opponentRating,
+            scenarioName: cur.payload.scenarioName || 'Scenario',
+            result: cur.result,
+            myMarks: cur.payload.myMarks ?? 0,
+            opponentMarks: cur.payload.opponentMarks ?? 0,
+            silverEarned: 0,
+            notes: `WR after battle: ${calculateWarbandRating(wb)}`,
+          },
+          ...wb.campaignLog,
+        ],
+      };
+    });
     setSubMode('overview');
   };
 
@@ -1001,6 +1234,16 @@ export const CampaignView: React.FC<CampaignViewProps> = ({
           <div className="row-between">
             <h2>Aftermath — Step {aftermathStep} of 7</h2>
             <div className="row-wrap">
+              {warband.activeBattle && (
+                <button
+                  type="button"
+                  className="btn btn-sm btn-ghost"
+                  onClick={cancelAftermathToBattle}
+                  title="Return to active battle without finishing aftermath"
+                >
+                  <ChevronLeft size={16} aria-hidden="true" /> Back to Battle
+                </button>
+              )}
               <button
                 type="button"
                 className="btn btn-sm"
@@ -1192,6 +1435,32 @@ export const CampaignView: React.FC<CampaignViewProps> = ({
                 </div>
               )}
 
+              {curAf.injuryResolvedIds.length > 0 && (
+                <div className="stack">
+                  <div className="small muted">
+                    <strong>Resolved Injuries (tap Undo to reverse):</strong>
+                  </div>
+                  {curAf.injuryResolvedIds.map((id) => {
+                    const snap = curAf.injurySnapshots[id];
+                    if (!snap) return null;
+                    return (
+                      <div key={id} className="row-between card-elevated">
+                        <span className="small">
+                          <strong>{snap.customName}</strong> — Resolved ✓
+                        </span>
+                        <button
+                          type="button"
+                          className="btn btn-sm btn-ghost"
+                          onClick={() => undoInjuryForFighter(id)}
+                        >
+                          Undo
+                        </button>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+
               {injuryLog.map((l, i) => (
                 <div key={i} className="small card-elevated">
                   {l}
@@ -1226,9 +1495,25 @@ export const CampaignView: React.FC<CampaignViewProps> = ({
                         </span>
                         <div className="row-wrap">
                           <span>Kills: {afKillsMap[f.instanceId] ?? 0}</span>
+                          {(afKillsMap[f.instanceId] ?? 0) > 0 && (
+                            <button
+                              type="button"
+                              className="btn btn-sm btn-ghost"
+                              disabled={curAf.xpAwarded}
+                              onClick={() =>
+                                setAfKillsMap((prev) => ({
+                                  ...prev,
+                                  [f.instanceId]: Math.max(0, (prev[f.instanceId] ?? 0) - 1),
+                                }))
+                              }
+                            >
+                              -1
+                            </button>
+                          )}
                           <button
                             type="button"
                             className="btn btn-sm"
+                            disabled={curAf.xpAwarded}
                             onClick={() =>
                               setAfKillsMap((prev) => ({
                                 ...prev,
@@ -1310,12 +1595,28 @@ export const CampaignView: React.FC<CampaignViewProps> = ({
                 })}
               </div>
               <div className="row-wrap">
-                <button type="button" className="btn" onClick={rollAllXpDiceInApp}>
+                <button
+                  type="button"
+                  className="btn"
+                  disabled={curAf.xpAwarded}
+                  onClick={rollAllXpDiceInApp}
+                >
                   <Dices size={16} aria-hidden="true" /> Roll XP Dice in App
                 </button>
-                <button type="button" className="btn btn-primary" onClick={awardAllExperience}>
-                  <Sparkles size={16} aria-hidden="true" /> Apply XP to Warband
+                <button
+                  type="button"
+                  className="btn btn-primary"
+                  disabled={curAf.xpAwarded}
+                  onClick={awardAllExperience}
+                >
+                  <Sparkles size={16} aria-hidden="true" />{' '}
+                  {curAf.xpAwarded ? 'XP Applied ✓' : 'Apply XP to Warband'}
                 </button>
+                {curAf.xpAwarded && (
+                  <button type="button" className="btn btn-ghost" onClick={undoAwardExperience}>
+                    Undo XP
+                  </button>
+                )}
               </div>
               <div className="card-elevated small">
                 <strong>Advancement Roll (d6 per Rank gained — roll in Fighter Editor):</strong>
@@ -1393,13 +1694,17 @@ export const CampaignView: React.FC<CampaignViewProps> = ({
                       },
                       onConfirm: ([t, u]) => {
                         const r = t * 10 + u;
-                        let txt = '';
                         onUpdateWarband((wb) => {
+                          const cur = wb.activeAftermath ?? createEmptyAftermath();
                           const res = resolveRelicGrant(wb, r);
-                          txt = res.text;
-                          return res.nextWb;
+                          return {
+                            ...res.nextWb,
+                            activeAftermath: {
+                              ...cur,
+                              exploreLog: [`Relic gained: ${res.text}`, ...cur.exploreLog],
+                            },
+                          };
                         });
-                        setExploreLog((prev) => [`Relic gained: ${txt}`, ...prev]);
                       },
                     });
                   }}
@@ -1440,6 +1745,11 @@ export const CampaignView: React.FC<CampaignViewProps> = ({
                   <Coins size={16} aria-hidden="true" />{' '}
                   {incomeDone ? 'Income Collected ✓' : 'Auto-Roll Stronghold + Holdings + Treasures'}
                 </button>
+                {incomeDone && (
+                  <button type="button" className="btn btn-ghost" onClick={undoIncomeCollection}>
+                    Undo Income
+                  </button>
+                )}
               </div>
               <div className="card-elevated">
                 <div className="field-label">Or enter silver rolled with physical dice:</div>
@@ -1456,9 +1766,25 @@ export const CampaignView: React.FC<CampaignViewProps> = ({
                     className="btn btn-primary"
                     disabled={incomeDone || manualIncomeSilver <= 0}
                     onClick={() => {
-                      onUpdateWarband((wb) => ({ ...wb, silver: wb.silver + manualIncomeSilver }));
-                      setIncomeLog([`Manual physical dice income: +${manualIncomeSilver}s`]);
-                      setIncomeDone(true);
+                      onUpdateWarband((wb) => {
+                        const cur = wb.activeAftermath ?? createEmptyAftermath();
+                        if (cur.incomeDone) return wb;
+                        return {
+                          ...wb,
+                          silver: wb.silver + cur.manualIncomeSilver,
+                          activeAftermath: {
+                            ...cur,
+                            incomeDone: true,
+                            incomePreSnapshot: {
+                              silver: wb.silver,
+                              jarsOfLeeches: wb.jarsOfLeeches,
+                              holdings: wb.holdings,
+                              stash: wb.stash,
+                            },
+                            incomeLog: [`Manual physical dice income: +${cur.manualIncomeSilver}s`],
+                          },
+                        };
+                      });
                     }}
                   >
                     <Check size={15} aria-hidden="true" /> Add {manualIncomeSilver}s

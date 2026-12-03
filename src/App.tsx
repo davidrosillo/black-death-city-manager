@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { BookOpen, Castle, Dices, Download, Settings, Shield, Swords } from 'lucide-react';
-import { BattleView, type FinishedBattlePayload } from './components/BattleView';
+import { BattleView } from './components/BattleView';
 import { CampaignView } from './components/CampaignView';
 import { CloudSyncModal, type TransferMode } from './components/CloudSyncModal';
 import { DiceTrayModal } from './components/DiceTrayModal';
@@ -9,7 +9,7 @@ import { ReferenceView } from './components/ReferenceView';
 import { RosterView } from './components/RosterView';
 import { RuleInspectorModal, type InspectedRule } from './components/RuleInspectorModal';
 import { useI18n, type Language } from './i18n';
-import type { Warband } from './types/game';
+import type { ActiveAftermathState, Warband } from './types/game';
 import { calculateWarbandRating } from './utils/rulesEngine';
 import { loadAppState, saveAppState, type AppStorageState } from './utils/storage';
 
@@ -29,7 +29,6 @@ export const App: React.FC = () => {
   const [showSettings, setShowSettings] = useState(false);
   const [transferMode, setTransferMode] = useState<TransferMode>(null);
   const [inspectedRule, setInspectedRule] = useState<InspectedRule | null>(null);
-  const [pendingAftermath, setPendingAftermath] = useState<FinishedBattlePayload | null>(null);
   const [installPrompt, setInstallPrompt] = useState<BeforeInstallPromptEvent | null>(null);
   const [isInstalled, setIsInstalled] = useState<boolean>(() =>
     typeof window !== 'undefined' && window.matchMedia('(display-mode: standalone)').matches
@@ -197,7 +196,29 @@ export const App: React.FC = () => {
             warband={activeWarband}
             onUpdateWarband={updateActiveWarband}
             onFinishBattleToAftermath={(payload) => {
-              setPendingAftermath(payload);
+              const initialAftermath: ActiveAftermathState = {
+                payload,
+                step: 1,
+                result: payload.result,
+                takenDownIds: payload.takenDownFighterIds,
+                killsMap: payload.enemiesTakenDownByFighter,
+                treasures: payload.treasuresClaimed,
+                prizeHoldingId: null,
+                injuryResolvedIds: [],
+                injurySnapshots: {},
+                injuryLog: [],
+                xpAwarded: false,
+                xpLog: [],
+                manualXpRolls: {},
+                explorePartyIds: [],
+                exploreLog: [],
+                scoutingDone: false,
+                incomeDone: false,
+                incomeLog: [],
+                downtimeLog: [],
+                manualIncomeSilver: 0,
+              };
+              updateActiveWarband((wb) => ({ ...wb, activeAftermath: initialAftermath }));
               setActiveTab('campaign');
             }}
             onInspectRule={setInspectedRule}
@@ -207,10 +228,9 @@ export const App: React.FC = () => {
         {activeTab === 'campaign' && activeWarband && (
           <CampaignView
             warband={activeWarband}
-            pendingAftermath={pendingAftermath}
-            onClearPendingAftermath={() => setPendingAftermath(null)}
             onUpdateWarband={updateActiveWarband}
             onGoToRoster={() => setActiveTab('roster')}
+            onReturnToBattle={() => setActiveTab('battle')}
           />
         )}
 

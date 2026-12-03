@@ -24,10 +24,13 @@ import { SKILLS, SPELL_LORES } from '../data/spellsAndSkills';
 import { ITEMS, WEAPON_TRAITS } from '../data/wargear';
 import type {
   ActiveBattleState,
+  BattleActionSnapshot,
   FighterBattleState,
+  FinishedBattlePayload,
   RoundStep,
   Warband,
 } from '../types/game';
+export type { FinishedBattlePayload };
 import {
   calculateWarbandRating,
   getEffectiveFighterKeywords,
@@ -42,22 +45,6 @@ import {
 import { DicePromptModal, type DicePromptRequest } from './DicePromptModal';
 import { ModalDialog } from './ModalDialog';
 import type { InspectedRule } from './RuleInspectorModal';
-
-export interface FinishedBattlePayload {
-  result: 'win' | 'loss' | 'draw';
-  scenarioId: string;
-  scenarioName: string;
-  opponentName: string;
-  opponentRating: number;
-  myMarks: number;
-  opponentMarks: number;
-  takenDownFighterIds: string[];
-  enemiesTakenDownByFighter: Record<string, number>;
-  scenarioBonusXpByFighter: Record<string, number>;
-  treasuresClaimed: number;
-  underdogSilverBounty: boolean;
-  wonExplorationReroll: boolean;
-}
 
 interface BattleViewProps {
   warband: Warband;
@@ -241,11 +228,42 @@ export const BattleView: React.FC<BattleViewProps> = ({
     onUpdateWarband((wb) => ({ ...wb, activeBattle: newBattle }));
   };
 
-  const patchBattle = (fn: (b: ActiveBattleState) => ActiveBattleState) => {
+  const patchBattle = (
+    fn: (b: ActiveBattleState) => ActiveBattleState,
+    recordHistory = true
+  ) => {
     onUpdateWarband((wb) => {
       if (!wb.activeBattle) return wb;
-      return { ...wb, activeBattle: fn(wb.activeBattle) };
+      const prev = wb.activeBattle;
+      const next = fn(prev);
+      if (next === prev) return wb;
+      if (!recordHistory) {
+        return { ...wb, activeBattle: next };
+      }
+      const { actionHistory: _ah, roundHistory: _rh, ...snap } = prev;
+      const nextHistory: BattleActionSnapshot[] = [...(prev.actionHistory ?? []).slice(-29), snap];
+      return {
+        ...wb,
+        activeBattle: {
+          ...next,
+          actionHistory: nextHistory,
+        },
+      };
     });
+  };
+
+  const undoLastBattleAction = () => {
+    patchBattle((b) => {
+      const hist = b.actionHistory ?? [];
+      if (hist.length === 0) return b;
+      const prev = hist[hist.length - 1];
+      return {
+        ...prev,
+        roundHistory: b.roundHistory,
+        actionHistory: hist.slice(0, -1),
+      };
+    }, false);
+    setBattleToast('Last battle action undone.');
   };
 
   const patchFighterBattle = (
@@ -864,6 +882,16 @@ export const BattleView: React.FC<BattleViewProps> = ({
             <button
               type="button"
               className="btn btn-sm"
+              disabled={!battle.actionHistory?.length}
+              onClick={undoLastBattleAction}
+              title="Undo last battle action"
+            >
+              <RotateCcw size={14} aria-hidden="true" /> Undo
+              {battle.actionHistory?.length ? ` (${battle.actionHistory.length})` : ''}
+            </button>
+            <button
+              type="button"
+              className="btn btn-sm"
               disabled={!battle.roundHistory?.length}
               onClick={undoRound}
               title="Go back to previous round"
@@ -914,7 +942,8 @@ export const BattleView: React.FC<BattleViewProps> = ({
                 (f) =>
                   !battle.fighterStates[f.instanceId].activatedThisRound &&
                   !battle.fighterStates[f.instanceId].takenDown &&
-                  !battle.fighterStates[f.instanceId].escapedWithTreasure
+                  !battle.fighterStates[f.instanceId].escapedWithTreasure &&
+                  !battle.fighterStates[f.instanceId].inReserve
               ).length
             }
             )
@@ -1291,24 +1320,42 @@ export const BattleView: React.FC<BattleViewProps> = ({
                   +1 XP
                 </button>
                 {((battle.scenarioBonusXpByFighter ?? {})[f.instanceId] ?? 0) > 0 && (
-                  <button
-                    type="button"
-                    className="btn btn-sm btn-ghost"
-                    onClick={() =>
-                      patchBattle((b) => ({
-                        ...b,
-                        scenarioBonusXpByFighter: {
-                          ...(b.scenarioBonusXpByFighter ?? {}),
-                          [f.instanceId]: Math.max(
-                            0,
-                            ((b.scenarioBonusXpByFighter ?? {})[f.instanceId] ?? 0) - 1
-                          ),
-                        },
-                      }))
-                    }
-                  >
-                    -1
-                  </button>
+                  <>
+                    <button
+                      type="button"
+                      className="btn btn-sm btn-ghost"
+                      onClick={() =>
+                        patchBattle((b) => ({
+                          ...b,
+                          scenarioBonusXpByFighter: {
+                            ...(b.scenarioBonusXpByFighter ?? {}),
+                            [f.instanceId]: Math.max(
+                              0,
+                              ((b.scenarioBonusXpByFighter ?? {})[f.instanceId] ?? 0) - 1
+                            ),
+                          },
+                        }))
+                      }
+                    >
+                      -1
+                    </button>
+                    <button
+                      type="button"
+                      className="btn btn-sm btn-ghost"
+                      title="Reset scenario XP for this fighter to 0"
+                      onClick={() =>
+                        patchBattle((b) => ({
+                          ...b,
+                          scenarioBonusXpByFighter: {
+                            ...(b.scenarioBonusXpByFighter ?? {}),
+                            [f.instanceId]: 0,
+                          },
+                        }))
+                      }
+                    >
+                      Reset
+                    </button>
+                  </>
                 )}
               </div>
 
@@ -1404,6 +1451,33 @@ export const BattleView: React.FC<BattleViewProps> = ({
                     }
                   >
                     Escaped w/ Treasure
+                  </button>
+                )}
+                {fs.escapedWithTreasure && (
+                  <button
+                    type="button"
+                    className="btn btn-sm btn-ghost"
+                    onClick={() =>
+                      patchFighterBattle(f.instanceId, (x) => ({
+                        ...x,
+                        escapedWithTreasure: false,
+                        holdingTreasure: true,
+                      }))
+                    }
+                  >
+                    Undo Escaped
+                  </button>
+                )}
+                {!fs.inReserve && !fs.takenDown && !fs.escapedWithTreasure && (
+                  <button
+                    type="button"
+                    className="btn btn-sm btn-ghost"
+                    title="Move fighter back to Reserve"
+                    onClick={() =>
+                      patchFighterBattle(f.instanceId, (x) => ({ ...x, inReserve: true }))
+                    }
+                  >
+                    To Reserve
                   </button>
                 )}
 
