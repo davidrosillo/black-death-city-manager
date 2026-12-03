@@ -97,9 +97,12 @@ export const BattleView: React.FC<BattleViewProps> = ({
   const [selectedScenarioId, setSelectedScenarioId] = useState(SCENARIOS[0].id);
   const [selectedTwistIdx, setSelectedTwistIdx] = useState<number>(0);
   const [underdogNotes, setUnderdogNotes] = useState<string[]>([]);
+  const [customGroupCount, setCustomGroupCount] = useState<number | null>(null);
+  const [groupAssignments, setGroupAssignments] = useState<Record<string, number>>({});
+  const [reserveGroups, setReserveGroups] = useState<number[]>([]);
 
   const [filterMode, setFilterMode] = useState<'all' | 'pending' | 'alive'>('all');
-  const [groupFilter, setGroupFilter] = useState<number | 'all'>('all');
+  const [groupFilter, setGroupFilter] = useState<number | 'all' | 'reserve'>('all');
   const [showScenarioModal, setShowScenarioModal] = useState(false);
   const [showEndBattleModal, setShowEndBattleModal] = useState(false);
   const [endResult, setEndResult] = useState<'win' | 'loss' | 'draw'>('win');
@@ -110,6 +113,12 @@ export const BattleView: React.FC<BattleViewProps> = ({
 
   const battle = warband.activeBattle;
   const setupScenario = SCENARIOS.find((s) => s.id === selectedScenarioId) ?? SCENARIOS[0];
+  const setupGroupCount = Math.max(1, customGroupCount ?? setupScenario.battleGroups);
+  const setupEligibleFighters = warband.fighters.filter((f) => f.missesNextBattles <= 0);
+  const getAssignedGroup = (fighterId: string, idx: number) => {
+    const raw = groupAssignments[fighterId] ?? (idx % setupGroupCount) + 1;
+    return Math.min(setupGroupCount, Math.max(1, raw));
+  };
 
   const ratingDiff = Math.abs(myRating - opponentRating);
   const underdogSide: 'us' | 'opponent' | 'tie' =
@@ -167,12 +176,14 @@ export const BattleView: React.FC<BattleViewProps> = ({
   };
 
   const startBattle = () => {
-    const eligibleFighters = warband.fighters.filter((f) => f.missesNextBattles <= 0);
-    const numGroups = setupScenario.battleGroups;
+    const eligibleFighters = setupEligibleFighters;
+    const numGroups = setupGroupCount;
     const fighterStates: Record<string, FighterBattleState> = {};
 
     eligibleFighters.forEach((f, idx) => {
       const eff = getEffectiveStats(f);
+      const assignedGroup = getAssignedGroup(f.instanceId, idx);
+      const startsInReserve = reserveGroups.includes(assignedGroup);
 
       const preparedSpellIds: string[] = [];
       const engPoints = 0;
@@ -199,7 +210,8 @@ export const BattleView: React.FC<BattleViewProps> = ({
         witchfireTokens: 0,
         transformed: false,
         enemiesTakenDown: 0,
-        battleGroup: (idx % numGroups) + 1,
+        battleGroup: assignedGroup,
+        inReserve: startsInReserve,
       };
     });
 
@@ -208,6 +220,7 @@ export const BattleView: React.FC<BattleViewProps> = ({
       startedAt: new Date().toISOString(),
       scenarioId: setupScenario.id,
       twistIndex: selectedTwistIdx,
+      totalBattleGroups: numGroups,
       round: 1,
       roundStep: 'priority',
       priorityHolder: null,
@@ -408,6 +421,87 @@ export const BattleView: React.FC<BattleViewProps> = ({
             </div>
           </div>
 
+          {/* Battle Groups & Reserves Setup */}
+          <div className="card-elevated">
+            <div className="row-between">
+              <div>
+                <strong>Battle Groups &amp; Reserves</strong>
+                <div className="small muted">
+                  Reinforcements: {setupScenario.reinforcementsRound} (adjust groups if Twist modifies them)
+                </div>
+              </div>
+              <div className="life-stepper">
+                <button
+                  type="button"
+                  className="btn-icon"
+                  aria-label="Decrease battle groups"
+                  onClick={() => setCustomGroupCount(Math.max(1, setupGroupCount - 1))}
+                >
+                  <Minus size={14} aria-hidden="true" />
+                </button>
+                <span className="life-val">{setupGroupCount}G</span>
+                <button
+                  type="button"
+                  className="btn-icon"
+                  aria-label="Increase battle groups"
+                  onClick={() => setCustomGroupCount(Math.min(6, setupGroupCount + 1))}
+                >
+                  <Plus size={14} aria-hidden="true" />
+                </button>
+              </div>
+            </div>
+
+            <div className="row-wrap" style={{ marginTop: '0.45rem' }}>
+              {Array.from({ length: setupGroupCount }, (_, i) => i + 1).map((g) => {
+                const count = setupEligibleFighters.filter(
+                  (f, idx) => getAssignedGroup(f.instanceId, idx) === g
+                ).length;
+                const isRes = reserveGroups.includes(g);
+                return (
+                  <button
+                    key={g}
+                    type="button"
+                    className={`toggle-chip ${isRes ? 'badge-warning' : ''}`}
+                    aria-pressed={isRes}
+                    onClick={() =>
+                      setReserveGroups((prev) =>
+                        isRes ? prev.filter((x) => x !== g) : [...prev, g]
+                      )
+                    }
+                  >
+                    Group {g} ({count}): {isRes ? 'In Reserve' : 'On Field'}
+                  </button>
+                );
+              })}
+            </div>
+
+            <div className="stack" style={{ marginTop: '0.5rem', gap: '0.35rem' }}>
+              {setupEligibleFighters.map((f, idx) => {
+                const assigned = getAssignedGroup(f.instanceId, idx);
+                return (
+                  <div key={f.instanceId} className="row-between small">
+                    <span>{f.customName}</span>
+                    <div className="row-wrap" style={{ gap: '0.25rem' }}>
+                      {Array.from({ length: setupGroupCount }, (_, i) => i + 1).map((g) => (
+                        <button
+                          key={g}
+                          type="button"
+                          className={`btn btn-sm ${assigned === g ? 'btn-primary' : ''}`}
+                          style={{ padding: '0.2rem 0.5rem', minWidth: '2.1rem' }}
+                          onClick={() =>
+                            setGroupAssignments((prev) => ({ ...prev, [f.instanceId]: g }))
+                          }
+                        >
+                          G{g}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+
           <button type="button" className="btn btn-primary" onClick={startBattle}>
             <Play size={18} aria-hidden="true" /> Start Battle
           </button>
@@ -488,11 +582,19 @@ export const BattleView: React.FC<BattleViewProps> = ({
 
   const filteredFighters = battleFighters.filter((f) => {
     const fs = battle.fighterStates[f.instanceId];
+    if (groupFilter === 'reserve') return Boolean(fs.inReserve);
     if (groupFilter !== 'all' && fs.battleGroup !== groupFilter) return false;
-    if (filterMode === 'pending') return !fs.activatedThisRound && !fs.takenDown && !fs.escapedWithTreasure;
+    if (filterMode === 'pending')
+      return !fs.activatedThisRound && !fs.takenDown && !fs.escapedWithTreasure && !fs.inReserve;
     if (filterMode === 'alive') return !fs.takenDown && !fs.escapedWithTreasure;
     return true;
   });
+
+  const activeGroupCount = battle.totalBattleGroups ?? activeScenario.battleGroups;
+  const reserveFighters = battleFighters.filter((f) => battle.fighterStates[f.instanceId]?.inReserve);
+  const reserveGroupNumbers = Array.from(
+    new Set(reserveFighters.map((f) => battle.fighterStates[f.instanceId].battleGroup))
+  ).sort((a, b) => a - b);
 
   const changeLife = (fId: string, delta: number, maxLife: number) => {
     patchFighterBattle(fId, (fs) => {
@@ -830,22 +932,57 @@ export const BattleView: React.FC<BattleViewProps> = ({
             aria-label="Filter by Battle Group"
             style={{ minHeight: '38px', padding: '0.25rem 0.5rem', width: 'auto' }}
             value={groupFilter}
-            onChange={(e) =>
-              setGroupFilter(e.target.value === 'all' ? 'all' : Number(e.target.value))
-            }
+            onChange={(e) => {
+              const v = e.target.value;
+              setGroupFilter(v === 'all' || v === 'reserve' ? v : Number(v));
+            }}
           >
             <option value="all">All Groups</option>
-            {Array.from({ length: activeScenario.battleGroups }, (_, i) => i + 1).map((g) => (
+            {Array.from({ length: activeGroupCount }, (_, i) => i + 1).map((g) => (
               <option key={g} value={g}>
                 Group {g}
               </option>
             ))}
+            <option value="reserve">In Reserve ({reserveFighters.length})</option>
           </select>
           <button type="button" className="btn btn-sm" onClick={() => setShowSummonModal(true)}>
             <Plus size={14} aria-hidden="true" /> Summon / Bomb Rat
           </button>
         </div>
       </div>
+
+      {reserveFighters.length > 0 && (
+        <section className="card-elevated card-warning">
+          <div className="row-between">
+            <div className="small">
+              <strong>Reserves ({reserveFighters.length} fighter(s))</strong> ·{' '}
+              Reinforcements: {activeScenario.reinforcementsRound}
+            </div>
+            <div className="row-wrap">
+              {reserveGroupNumbers.map((g) => (
+                <button
+                  key={g}
+                  type="button"
+                  className="btn btn-sm btn-primary"
+                  onClick={() =>
+                    patchBattle((b) => {
+                      const nextStates = { ...b.fighterStates };
+                      for (const [id, st] of Object.entries(nextStates)) {
+                        if (st.battleGroup === g && st.inReserve) {
+                          nextStates[id] = { ...st, inReserve: false };
+                        }
+                      }
+                      return { ...b, fighterStates: nextStates };
+                    })
+                  }
+                >
+                  Deploy Group {g}
+                </button>
+              ))}
+            </div>
+          </div>
+        </section>
+      )}
 
       {battle.summonedFighters.length > 0 && (
         <div className="stack">
@@ -941,6 +1078,7 @@ export const BattleView: React.FC<BattleViewProps> = ({
                       {isBeastForm ? ' [LYCANFELL BEAST]' : ''}
                     </h3>
                     <span className="badge">G{fs.battleGroup}</span>
+                    {fs.inReserve && <span className="badge badge-warning">IN RESERVE</span>}
                   </div>
                   <div className="badge-row" style={{ marginTop: '0.2rem' }}>
                     {isBloodied && (
@@ -1167,19 +1305,31 @@ export const BattleView: React.FC<BattleViewProps> = ({
               </div>
 
               <div className="row-wrap">
-                <button
-                  type="button"
-                  className={`btn btn-sm ${fs.activatedThisRound ? '' : 'btn-primary'}`}
-                  disabled={fs.takenDown || fs.escapedWithTreasure}
-                  onClick={() =>
-                    patchFighterBattle(f.instanceId, (x) => ({
-                      ...x,
-                      activatedThisRound: !x.activatedThisRound,
-                    }))
-                  }
-                >
-                  {fs.activatedThisRound ? 'Activated ✓' : 'Activate'}
-                </button>
+                {fs.inReserve ? (
+                  <button
+                    type="button"
+                    className="btn btn-sm btn-gold"
+                    onClick={() =>
+                      patchFighterBattle(f.instanceId, (x) => ({ ...x, inReserve: false }))
+                    }
+                  >
+                    Deploy from Reserve
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    className={`btn btn-sm ${fs.activatedThisRound ? '' : 'btn-primary'}`}
+                    disabled={fs.takenDown || fs.escapedWithTreasure}
+                    onClick={() =>
+                      patchFighterBattle(f.instanceId, (x) => ({
+                        ...x,
+                        activatedThisRound: !x.activatedThisRound,
+                      }))
+                    }
+                  >
+                    {fs.activatedThisRound ? 'Activated ✓' : 'Activate'}
+                  </button>
+                )}
 
                 {fs.activatedThisRound && !fs.takenDown && (
                   <button

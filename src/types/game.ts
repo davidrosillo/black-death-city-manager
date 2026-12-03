@@ -349,6 +349,7 @@ export interface FighterBattleState {
   transformed: boolean; // Lycanfell Beast
   enemiesTakenDown: number;
   battleGroup: number;
+  inReserve?: boolean;
 }
 
 export interface ActiveBattleState {
@@ -356,6 +357,7 @@ export interface ActiveBattleState {
   startedAt: string;
   scenarioId: string;
   twistIndex: number | null;
+  totalBattleGroups?: number;
   round: number;
   roundStep: RoundStep;
   priorityHolder: 'us' | 'opponent' | null;
