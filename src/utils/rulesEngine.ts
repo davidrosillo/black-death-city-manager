@@ -229,8 +229,8 @@ export function getEffectiveStats(fighter: OwnedFighter): FighterStats {
   for (const itemId of fighter.itemIds) {
     const item = ITEMS[itemId];
     if (!item) continue;
-    if (item.armourBonus && armour !== null) {
-      armour = Math.max(2, armour - item.armourBonus);
+    if (item.armourBonus) {
+      armour = armour === null ? Math.max(2, 7 - item.armourBonus) : Math.max(2, armour - item.armourBonus);
     }
     if (item.id === 'rel_deepwood_boots' && moveInches !== null) {
       moveInches += 1;
