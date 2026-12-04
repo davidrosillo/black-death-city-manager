@@ -1648,7 +1648,7 @@ export const FACTION_ARMOURY_LISTS: Record<string, FactionArmouryLists> = {
           'shortbow',
         ],
         armour: ['cuirass'],
-        items: ['shield'],
+        items: ['grappling_hook', 'shield'],
       },
       'Champion List': {
         melee: [],
