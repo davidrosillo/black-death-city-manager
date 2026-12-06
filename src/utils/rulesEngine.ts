@@ -140,6 +140,12 @@ export function generateFighterName(factionId: FactionId, templateId?: string): 
     const list = FACTION_NAME_TABLES.death_covens;
     return list[Math.floor(Math.random() * list.length)];
   }
+  if (factionId === 'nachtwraiths') {
+    const t = FACTION_NAME_TABLES.nachtwraiths;
+    const first = t.firstNames[Math.floor(Math.random() * t.firstNames.length)];
+    const ep = t.epithets[Math.floor(Math.random() * t.epithets.length)];
+    return `${first} ${ep}`;
+  }
   const t = FACTION_NAME_TABLES.cloister;
   const first = t.names[Math.floor(Math.random() * t.names.length)];
   const ep = t.epithets[Math.floor(Math.random() * t.epithets.length)];
@@ -310,13 +316,7 @@ export function getFighterBaseCost(fighter: OwnedFighter, warband?: Warband): nu
   const tpl = getTemplate(fighter.templateId);
   if (!tpl) return 0;
   let base = fighter.costOverride !== undefined ? fighter.costOverride : tpl.cost;
-  if (
-    fighter.costOverride === undefined &&
-    warband?.strongholdUpgradeIds.includes('dc_ossuary') &&
-    tpl.keywords.includes('Skeleton')
-  ) {
-    base = Math.max(0, base - 10);
-  }
+  void warband;
   if (fighter.mutationId && tpl.mutations) {
     const mut = tpl.mutations.find((m) => m.id === fighter.mutationId);
     if (mut) base += mut.cost;

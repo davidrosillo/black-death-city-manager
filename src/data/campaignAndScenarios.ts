@@ -4,7 +4,7 @@ export const SCENARIOS: Scenario[] = [
   {
     id: 'deadly_encounter',
     number: 'I',
-    rollHint: 'd6: 1',
+    rollHint: '2d6: 7',
     name: 'A Deadly Encounter',
     description:
       'Two rival warbands meet in the shadow-cast ruins of the city. Bloody clash for control of the centre.',
@@ -58,7 +58,7 @@ export const SCENARIOS: Scenario[] = [
   {
     id: 'glimmers_in_the_dark',
     number: 'II',
-    rollHint: 'd6: 2',
+    rollHint: '2d6: 6',
     name: 'Glimmers in the Dark',
     description: 'Race to claim 3 hidden treasures amidst the ruined district.',
     battleGroups: 3,
@@ -110,7 +110,7 @@ export const SCENARIOS: Scenario[] = [
   {
     id: 'no_quarter',
     number: 'III',
-    rollHint: 'd6: 3',
+    rollHint: '2d6: 8',
     name: 'No Quarter',
     description: 'Brutal battle for domination over the four quarters of a crossroads.',
     battleGroups: 3,
@@ -160,7 +160,7 @@ export const SCENARIOS: Scenario[] = [
   {
     id: 'the_chapel',
     number: 'IV',
-    rollHint: 'd6: 4',
+    rollHint: '2d6: 5',
     name: 'The Chapel',
     description: 'Skirmish inside a ruined 12"×16" chapel filled with valuable relics.',
     battleGroups: 3,
@@ -197,7 +197,7 @@ export const SCENARIOS: Scenario[] = [
   {
     id: 'the_find',
     number: 'V',
-    rollHint: 'd6: 5',
+    rollHint: '2d6: 9',
     name: 'The Find',
     description: 'Attacker vs Defender over an 8"×8" holding stocked with 5 treasures.',
     battleGroups: 2,
@@ -228,8 +228,8 @@ export const SCENARIOS: Scenario[] = [
       },
       {
         roll: '4',
-        name: 'Delayed Arrival',
-        description: "Reinforcement rolls of 3 count as 'No Sight, No Sound'.",
+        name: 'Stragglers',
+        description: "When making reinforcement rolls, rolls of 3 are 'Delayed' instead of 'Arrival'.",
       },
       {
         roll: '5',
@@ -247,7 +247,7 @@ export const SCENARIOS: Scenario[] = [
   {
     id: 'street_of_death',
     number: 'VI',
-    rollHint: 'd6: 6 -> 1-3',
+    rollHint: '2d6: 4',
     name: 'Street of Death',
     description: 'Underdog is the Ambusher hunting a marked Leader/Champion ("the Hit").',
     battleGroups: 3,
@@ -297,7 +297,7 @@ export const SCENARIOS: Scenario[] = [
   {
     id: 'ruined_halls',
     number: 'VII',
-    rollHint: 'd6: 6 -> 4-6',
+    rollHint: '2d6: 10',
     name: 'Ruined Halls',
     description: 'Four 8"×8" halls around a 12"×12" courtyard waiting to be searched and claimed.',
     battleGroups: 3,
@@ -327,6 +327,112 @@ export const SCENARIOS: Scenario[] = [
         name: 'Guild Hall',
         description:
           'Search d6: 1 Blackpowder Storage (+1 mark/round, Blast/Flame/Misfire 2d6 10+ explodes d6 dmg); 2 Stripped; 3 Mundane; 4-5 Treasure Chamber; 6 Guildmaster Office (+1 mark/round & winner 2d6x5s).',
+      },
+    ],
+  },
+  {
+    id: 'burn_the_witch',
+    number: 'VIII',
+    rollHint: '2d6: 2-3',
+    name: 'Burn the Witch',
+    description:
+      'One warband (Ritualist) guards a burning pyre in the town square while the Disruptor seeks to extinguish or break the ritual.',
+    battleGroups: 3,
+    reinforcementsRound: 'Disruptor R2 / Ritualist R3',
+    victoryTitle: 'Pyre Burn Score 25+ (Ritualist) or Control Pyre (Disruptor)',
+    victoryRules: [
+      'Ritualist picks 1 Ritual Master (Priest/Wizard if possible; no other Leaders/Champs in their battle group).',
+      'End of round (before pyre roll): if no Ritualist within 3" of pyre and 1+ Disruptor within 3", Disruptor wins!',
+      'Pyre Roll: Ritualist rolls d6 and adds to Burn Score (re-roll if Ritual Master within 3" unengaged). At 25+, Ritualist wins!',
+    ],
+    bonusExperience: 'Winner Campaign Reward: Disruptor (free Wizard/Priest Champ or 2d6×10s); Ritualist (remove all Black Rot or +50 XP to Ritual Master).',
+    twistDie: 'd6',
+    twists: [
+      {
+        roll: '1',
+        name: 'Howling Winds',
+        description:
+          'Max 12" range for ranged attacks. Round 2+: roll d6 at start of round; on 6 wind lulls for that round.',
+      },
+      {
+        roll: '2',
+        name: 'Blade in the Dark',
+        description:
+          'During deployment, Ritualist can set up 1 fighter anywhere touching terrain outside the town square, starting Hidden.',
+      },
+      {
+        roll: '3',
+        name: 'Pails of Water',
+        description:
+          'Place well 3"-6" from square. Disruptors touching it pick up a pail (treasure token worth 0s); throw within 1" of pyre (unengaged) to reduce Burn Score by d3 (min 1).',
+      },
+      {
+        roll: '4',
+        name: 'The Curious Corpse',
+        description:
+          'Place 0s treasure token 12" in a random direction from centre. Warband claiming it at battle end rolls once on the Curiosity table.',
+      },
+      {
+        roll: '5',
+        name: 'Red Moon Rises',
+        description: 'Add 1 to the Attacks value of all melee weapons this battle.',
+      },
+      {
+        roll: '6',
+        name: 'The Witch Speaks',
+        description:
+          'Round 3+: Disruptor rolls d6 at start of round; on 6, witch casts a random spell from a Disruptor faction lore (pyre is caster position).',
+      },
+    ],
+  },
+  {
+    id: 'rumours_of_relics',
+    number: 'IX',
+    rollHint: '2d6: 11-12',
+    name: 'Rumours of Relics',
+    description:
+      'Two vaults lie in the ruins; underdog rolls 3 Relics, discards 1 false rumour, and both warbands race to claim and open the vaults.',
+    battleGroups: 2,
+    reinforcementsRound: 'Round 2 (>12" from vaults)',
+    victoryTitle: 'Claim & Open Vaults (10+ Victory Marks)',
+    victoryRules: [
+      'Round 2+, end of round: claim vault if you have more non-Beast fighters within 3" (warband claiming a vault skips Flee tests).',
+      'Open claimed vault on d6 + friendly non-Beasts - enemy non-Beasts >= 6 (1-2 Empty, 3-4 1st Rumour, 5-6 2nd Rumour).',
+      'Score 1 VM per unopened claimed vault, 3 VM per claimed vault with a relic. 10+ VM (not tied) wins.',
+    ],
+    bonusExperience: '+5 Opening a Vault (each fighter within 3" of a claimed vault when opened).',
+    twistDie: 'd6',
+    twists: [
+      {
+        roll: '1',
+        name: 'Dead of Night',
+        description: 'Max visibility is 9".',
+      },
+      {
+        roll: '2',
+        name: 'Arcane Wards',
+        description: 'Each failed attempt to open a vault deals 1 damage to every fighter within 3" of it.',
+      },
+      {
+        roll: '3',
+        name: 'Vault Keys',
+        description:
+          'Each player places 1 key token (0s) within 6" of centre. Cannot attempt to open a vault unless a friendly fighter within 3" carries a key.',
+      },
+      {
+        roll: '4',
+        name: 'First to Arrive',
+        description: 'During deployment, underdog sets up their battle group wholly within 12" of entry point instead of 6".',
+      },
+      {
+        roll: '5',
+        name: 'Eldritch Storm',
+        description: '+1 to casting rolls this battle. Every miscast is automatically Arcane Explosion (do not roll on table).',
+      },
+      {
+        roll: '6',
+        name: 'Riches Galore',
+        description: 'Each vault has 3 treasure tokens placed within 3" of it (players alternate placing, underdog first).',
       },
     ],
   },

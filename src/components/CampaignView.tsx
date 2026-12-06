@@ -414,9 +414,9 @@ export const CampaignView: React.FC<CampaignViewProps> = ({
       return;
     }
 
-    if (kws.includes('Skeleton') || kws.includes('Thrall')) {
+    if (kws.includes('Skeleton') || kws.includes('Thrall') || kws.includes('Wraith')) {
       setDicePrompt({
-        title: `Undead Injury Roll — ${f.customName}`,
+        title: `Undead / Wraith Injury Roll — ${f.customName}`,
         subtitle: '1: Laid to Rest (or Immortal Slumber) · 2–6: Full Recovery.',
         mode: 'd6',
         describe: ([r]) =>
@@ -554,8 +554,10 @@ export const CampaignView: React.FC<CampaignViewProps> = ({
           pendingAdvances: f.pendingAdvances ?? 0,
         };
         const kws = getEffectiveFighterKeywords(f);
-        if (kws.includes('Thrall') || kws.includes('Beast')) {
-          logs.push(`${f.customName}: Thrall/Beast (earns no XP).`);
+        const fTpl = getTemplate(f.templateId);
+        const hollow = fTpl?.specialRules.some((r) => r.name === 'Hollow Existence') ?? false;
+        if (kws.includes('Thrall') || kws.includes('Beast') || hollow) {
+          logs.push(`${f.customName}: Thrall/Beast/Hollow (earns no XP).`);
           return f;
         }
         const oldRank = getFighterRank(f.experience);
@@ -1479,7 +1481,10 @@ export const CampaignView: React.FC<CampaignViewProps> = ({
               <div className="stack">
                 {warband.fighters.map((f) => {
                   const kws = getEffectiveFighterKeywords(f);
-                  const noXp = kws.includes('Thrall') || kws.includes('Beast');
+                  const noXp =
+                    kws.includes('Thrall') ||
+                    kws.includes('Beast') ||
+                    (getTemplate(f.templateId)?.specialRules.some((r) => r.name === 'Hollow Existence') ?? false);
                   const rolls = manualXpRolls[f.instanceId] ?? { surv: 1, loss: 1, fast: 1 };
                   return (
                     <div key={f.instanceId} className="card-elevated small">

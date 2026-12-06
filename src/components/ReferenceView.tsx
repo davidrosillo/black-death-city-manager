@@ -25,7 +25,7 @@ export const ReferenceView: React.FC = () => {
       <section className="card">
         <div className="row-wrap">
           <BookOpen size={18} aria-hidden="true" />
-          <h2>Quick Reference — Black Death City v1.11</h2>
+          <h2>Quick Reference — Black Death City v1.20</h2>
         </div>
 
         <search>

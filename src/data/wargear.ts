@@ -88,6 +88,11 @@ export const WEAPON_TRAITS: Record<
     fullRule:
       'After an attack by this weapon, each unengaged fighter hit takes a Willpower test. If failed, they scatter d6".',
   },
+  Sweep: {
+    reminder: 'Critical hits deal 1 dmg to another enemy within 2"',
+    fullRule:
+      'If a fighter suffers damage from a critical hit made with this weapon, pick another enemy fighter within 2" of the attacker. That enemy fighter suffers 1 damage.',
+  },
   'Two-handed': {
     reminder: '1 per fighter. No off-hand attack',
     fullRule:
@@ -230,7 +235,7 @@ export const MELEE_WEAPONS: Record<string, WeaponProfile> = {
     damage: '2',
     critDamage: 'd3+1',
     traits: ['Two-handed', 'Unwieldy'],
-    cost: 40,
+    cost: 42,
   },
   heavy_flail: {
     id: 'heavy_flail',
@@ -263,7 +268,7 @@ export const MELEE_WEAPONS: Record<string, WeaponProfile> = {
     damage: '1',
     critDamage: 'd3',
     traits: ['Guard', 'Off-hand'],
-    cost: 40,
+    cost: 0,
     cannotBePurchased: true,
     notes: 'Cannot be purchased. Nobles come equipped with it when recruited.',
   },
@@ -353,7 +358,7 @@ export const MELEE_WEAPONS: Record<string, WeaponProfile> = {
     damage: '1',
     critDamage: 'd3',
     traits: ['Guard', 'Off-hand', 'Poison'],
-    cost: 20,
+    cost: 25,
   },
   rat_mutant_blade: {
     id: 'rat_mutant_blade',
@@ -668,6 +673,70 @@ export const MELEE_WEAPONS: Record<string, WeaponProfile> = {
     cannotBePurchased: true,
     notes: 'Relic: Any Leader or Champion. Modified by Blades of the Saints / Ruination.',
   },
+  // Nachtwraiths Spectral Armoury Melee Weapons
+  executioners_axe: {
+    id: 'executioners_axe',
+    name: "Executioner's Axe",
+    category: 'melee',
+    attacks: '3',
+    rend: '-2',
+    damage: '2',
+    critDamage: 'd3+2',
+    traits: ['Two-handed', 'Unwieldy'],
+    cost: 0,
+    cannotBePurchased: true,
+    notes: 'Included with Executioner.',
+  },
+  scythe: {
+    id: 'scythe',
+    name: 'Scythe',
+    category: 'melee',
+    attacks: '3',
+    rend: '-',
+    damage: '1',
+    critDamage: 'd3+1',
+    traits: ['Sweep', 'Two-handed'],
+    cost: 22,
+  },
+  spectral_claws: {
+    id: 'spectral_claws',
+    name: 'Spectral Claws',
+    category: 'melee',
+    attacks: '5',
+    rend: '-',
+    damage: '1',
+    critDamage: 'd3',
+    traits: ['Arcane', 'Natural Weapon', 'Poison'],
+    cost: 0,
+    cannotBePurchased: true,
+    notes: 'Included with Revenant Host.',
+  },
+  spectral_touch: {
+    id: 'spectral_touch',
+    name: 'Spectral Touch',
+    category: 'melee',
+    attacks: '3',
+    rend: '-',
+    damage: '1',
+    critDamage: 'd3',
+    traits: ['Arcane', 'Natural Weapon', 'Poison'],
+    cost: 0,
+    cannotBePurchased: true,
+    notes: 'Included with Banshees.',
+  },
+  trampling_hooves: {
+    id: 'trampling_hooves',
+    name: 'Trampling Hooves',
+    category: 'melee',
+    attacks: '2',
+    rend: '-',
+    damage: '1',
+    critDamage: 'd3',
+    traits: ['Natural Weapon'],
+    cost: 0,
+    cannotBePurchased: true,
+    notes: 'Charge bonus weapon for Spectral Horseman.',
+  },
 };
 
 export const RANGED_WEAPONS: Record<string, WeaponProfile> = {
@@ -768,7 +837,7 @@ export const RANGED_WEAPONS: Record<string, WeaponProfile> = {
     critDamage: '-',
     traits: ['Flame', 'Rare', 'Reload', 'Scare', 'Two-handed'],
     rareLimit: 1,
-    cost: 80,
+    cost: 70,
   },
   hand_crossbow: {
     id: 'hand_crossbow',
@@ -906,7 +975,7 @@ export const RANGED_WEAPONS: Record<string, WeaponProfile> = {
     critDamage: '-',
     traits: ['Flame', 'One-use', 'Rare', 'Scare'],
     rareLimit: 2,
-    cost: 50,
+    cost: 40,
   },
   heavy_gatling_gun: {
     id: 'heavy_gatling_gun',
@@ -982,7 +1051,7 @@ export const RANGED_WEAPONS: Record<string, WeaponProfile> = {
     damage: '1',
     critDamage: 'd3',
     traits: [],
-    cost: 14,
+    cost: 12,
   },
   throwing_stars: {
     id: 'throwing_stars',
@@ -1050,6 +1119,31 @@ export const RANGED_WEAPONS: Record<string, WeaponProfile> = {
     cost: 40,
     cannotBePurchased: true,
     notes: 'Relic: Any fighter with access to ranged weapons.',
+  },
+  ensorcelled_throwing_stars: {
+    id: 'ensorcelled_throwing_stars',
+    name: 'Ensorcelled Throwing Stars',
+    category: 'ranged',
+    range: '8"',
+    attacks: '1',
+    rend: '-',
+    damage: '1',
+    critDamage: 'd3',
+    traits: ['Arcane', 'Poison'],
+    cost: 20,
+  },
+  cursed_crossbow: {
+    id: 'cursed_crossbow',
+    name: 'Cursed Crossbow',
+    category: 'ranged',
+    range: '20"',
+    attacks: '1',
+    rend: '-1',
+    damage: '1',
+    critDamage: 'd6',
+    traits: ['Arcane', 'Rare', 'Reload', 'Two-handed'],
+    rareLimit: 5,
+    cost: 30,
   },
 };
 
@@ -1128,7 +1222,7 @@ export const ITEMS: Record<string, ItemProfile> = {
   guild_banner: {
     id: 'guild_banner',
     name: 'Guild Banner',
-    cost: 25,
+    cost: 15,
     isHeldItem: true,
     rareLimit: 1,
     rules:
@@ -1196,7 +1290,7 @@ export const ITEMS: Record<string, ItemProfile> = {
   clan_banner: {
     id: 'clan_banner',
     name: 'Clan Banner',
-    cost: 25,
+    cost: 15,
     isHeldItem: true,
     rareLimit: 1,
     rules:
@@ -1257,7 +1351,7 @@ export const ITEMS: Record<string, ItemProfile> = {
   ancient_banner: {
     id: 'ancient_banner',
     name: 'Ancient Banner',
-    cost: 25,
+    cost: 15,
     isHeldItem: true,
     rareLimit: 1,
     rules:
@@ -1286,7 +1380,7 @@ export const ITEMS: Record<string, ItemProfile> = {
     isHeldItem: false,
     rareLimit: 1,
     rules:
-      'Rare 0-1. Once per battle, Invoke Ethereal Protection [Bonus Action]: until end of round ignore Rend, and successful melee armour saves deal 1 dmg to attacker.',
+      'Rare 0-1. Once per battle, Invoke Ethereal Protection [Bonus Action]: until end of round ignore Rend (unless weapon has Arcane trait), and successful melee armour saves deal 1 dmg to attacker.',
   },
   winged_familiar: {
     id: 'winged_familiar',
@@ -1310,7 +1404,7 @@ export const ITEMS: Record<string, ItemProfile> = {
   cloister_icon: {
     id: 'cloister_icon',
     name: 'Cloister Icon',
-    cost: 25,
+    cost: 15,
     isHeldItem: true,
     rareLimit: 1,
     rules:
@@ -1331,6 +1425,65 @@ export const ITEMS: Record<string, ItemProfile> = {
       critDamage: 'd3',
       traits: ['Arcane', 'Natural Weapon', 'Poison'],
     },
+  },
+  silver_bullets: {
+    id: 'silver_bullets',
+    name: 'Silver Bullets',
+    cost: 20,
+    isHeldItem: false,
+    rules:
+      'Blackpowder Pistol, Brace of Pistols, Heirloom Duelling Pistol, or Repeater Pistol equipped by this fighter gain the Arcane weapon trait.',
+  },
+  // Nachtwraiths Spectral Armoury Items
+  cursed_candelabra: {
+    id: 'cursed_candelabra',
+    name: 'Cursed Candelabra',
+    cost: 15,
+    isHeldItem: true,
+    rareLimit: 1,
+    rules:
+      'Held Item, Rare 0-1. Human and Demi-human fighters cannot heal while within 6" of any fighter equipped with this item.',
+  },
+  dark_hourglass: {
+    id: 'dark_hourglass',
+    name: 'Dark Hourglass',
+    cost: 30,
+    isHeldItem: false,
+    rareLimit: 1,
+    rules: 'Rare 0-1. Once per battle, during activation, this fighter can make 1 additional move.',
+  },
+  twilight_lantern: {
+    id: 'twilight_lantern',
+    name: 'Twilight Lantern',
+    cost: 4,
+    isHeldItem: true,
+    rules:
+      'Held Item. Worsen Armour value of enemy Human and Demi-human fighters by 1 while engaged with any fighter equipped with this item.',
+  },
+  warding_wisps: {
+    id: 'warding_wisps',
+    name: 'Warding Wisps',
+    cost: 10,
+    isHeldItem: false,
+    rules: 'Once per battle, re-roll an armour roll made for this fighter.',
+  },
+  spectral_banner: {
+    id: 'spectral_banner',
+    name: 'Spectral Banner',
+    cost: 25,
+    isHeldItem: true,
+    rareLimit: 1,
+    rules:
+      'Held Item, Rare 0-1. While on battlefield, re-roll Flee tests. Friendly fighters within 12" & visible re-roll Willpower tests.',
+  },
+  mortuary_candle: {
+    id: 'mortuary_candle',
+    name: 'Mortuary Candle',
+    cost: 0,
+    isHeldItem: false,
+    isConsumable: true,
+    rules:
+      'Consumable (Chandlery Upgrade). Once per battle, re-roll an attack roll made for this fighter. Cannot be sold.',
   },
   // Curiosity Items (cost excluded from Warband Rating!)
   cur_healing_tonic: {
@@ -1678,7 +1831,7 @@ export const FACTION_ARMOURY_LISTS: Record<string, FactionArmouryLists> = {
         melee: [],
         ranged: [],
         armour: [],
-        items: ['torchlight_lantern', 'wooden_stakes', 'bomb_bolt'],
+        items: ['torchlight_lantern', 'wooden_stakes', 'bomb_bolt', 'silver_bullets'],
       },
       'Ogre List': {
         melee: ['ogre_blade', 'ogre_great_weapon', 'ogre_mace'],
@@ -1710,8 +1863,14 @@ export const FACTION_ARMOURY_LISTS: Record<string, FactionArmouryLists> = {
       'Champion List': {
         melee: ['ensorcelled_halberd', 'poison_blade'],
         ranged: ['blackpowder_pistol', 'repeater_pistol'],
-        armour: ['full_plate'],
-        items: ['bomb_rat', 'clan_banner'],
+        armour: ['cuirass', 'full_plate'],
+        items: ['clan_banner'],
+      },
+      'Assassin List': {
+        melee: ['poison_blade'],
+        ranged: ['ensorcelled_throwing_stars'],
+        armour: [],
+        items: ['bomb_rat'],
       },
       'Sparkseer List': {
         melee: ['spark_drill'],
@@ -1814,6 +1973,60 @@ export const FACTION_ARMOURY_LISTS: Record<string, FactionArmouryLists> = {
       'Dreg List': {
         melee: [],
         ranged: ['blowpipe', 'sling_cloister'],
+        armour: [],
+        items: [],
+      },
+    },
+  },
+  nachtwraiths: {
+    factionId: 'nachtwraiths',
+    lists: {
+      'Wraith List': {
+        melee: [
+          'axe',
+          'club_mace_hammer',
+          'dagger',
+          'flail',
+          'warhammer',
+          'heavy_axe',
+          'heavy_flail',
+          'scythe',
+          'spear',
+          'sword',
+          'zweihander',
+        ],
+        ranged: ['cursed_crossbow'],
+        armour: [],
+        items: ['spectral_banner'],
+      },
+      'Champion List': {
+        melee: [],
+        ranged: [],
+        armour: [],
+        items: [
+          'cursed_candelabra',
+          'dark_hourglass',
+          'ensorcelled_bell',
+          'grimoire',
+          'twilight_lantern',
+          'warding_wisps',
+        ],
+      },
+      'Practitioner List': {
+        melee: ['arcane_staff', 'ensorcelled_weapon'],
+        ranged: [],
+        armour: [],
+        items: [],
+      },
+      'Wretch List': {
+        melee: ['axe', 'club_mace_hammer', 'sword', 'dagger', 'flail'],
+        ranged: [],
+        armour: [],
+        items: ['cursed_candelabra'],
+      },
+      'Horseman List': {
+        melee: ['scythe', 'zweihander'],
+        ranged: [],
         armour: [],
         items: [],
       },

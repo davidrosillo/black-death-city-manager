@@ -1,4 +1,4 @@
-export type FactionId = 'guild' | 'verminkin' | 'death_covens' | 'cloister';
+export type FactionId = 'guild' | 'verminkin' | 'death_covens' | 'cloister' | 'nachtwraiths';
 
 export type FighterRole = 'Leader' | 'Champion' | 'Henchman' | 'Brute' | 'Beast';
 
@@ -19,6 +19,7 @@ export type WeaponTraitId =
   | 'Rare'
   | 'Reload'
   | 'Scare'
+  | 'Sweep'
   | 'Two-handed'
   | 'Unwieldy'
   | 'Volley'

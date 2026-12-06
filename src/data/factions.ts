@@ -40,6 +40,14 @@ export const FACTIONS: FactionInfo[] = [
       'Full-plate knights, fanatical cultists, beastmen and plague demons who spread corruption across the ruins.',
     accentColor: '#7a8a4b',
   },
+  {
+    id: 'nachtwraiths',
+    name: 'Nachtwraiths',
+    subtitle: 'Vengeful spectres, banshees, and amethyst necromancers',
+    description:
+      'Bound spirits of massacred villagers, condemned prisoners, and forbidden sorcerers who ignore non-Arcane Rend and haunt the City.',
+    accentColor: '#6f8ea8',
+  },
 ];
 
 export const ORIGINS: Origin[] = [
@@ -193,6 +201,43 @@ export const ORIGINS: Origin[] = [
     requiredLeaderId: 'high_sorcerer',
     strongholdId: 'street_pulpit',
   },
+  // Nachtwraiths
+  {
+    id: 'massacred_hamlet',
+    factionId: 'nachtwraiths',
+    name: 'Massacred Hamlet',
+    description: 'Inhabitants of an outskirts hamlet rising in vengeful undeath.',
+    requiredLeaderId: 'wraith_lord',
+    strongholdId: 'old_village_hall',
+  },
+  {
+    id: 'condemned_souls',
+    factionId: 'nachtwraiths',
+    name: 'Condemned Souls',
+    description: 'Executed spirits bound to the Executioner who took their mortal lives.',
+    requiredLeaderId: 'executioner',
+    strongholdId: 'abandoned_gaol',
+  },
+  {
+    id: 'amethyst_scholars',
+    factionId: 'nachtwraiths',
+    name: 'Amethyst Scholars',
+    description: 'Exiled sorcerers who transformed into immortal wraiths to escape the Black Rot.',
+    requiredLeaderId: 'amethyst_high_mage',
+    strongholdId: 'astronomers_tower',
+    specialRuleText: 'Your warband can recruit 0-2 Amethyst Mages.',
+    overridesFighterLimits: { amethyst_mage: 2 },
+  },
+  {
+    id: 'forsaken_convent',
+    factionId: 'nachtwraiths',
+    name: 'Forsaken Convent',
+    description: 'Sisters left to starve who rose as spiteful banshees.',
+    requiredLeaderId: 'banshee_matriarch',
+    strongholdId: 'house_of_mercy',
+    specialRuleText: 'Your warband can recruit 0-2 Banshee Witches.',
+    overridesFighterLimits: { banshee_witch: 2 },
+  },
 ];
 
 export const STRONGHOLDS: Record<string, Stronghold> = {
@@ -294,7 +339,7 @@ export const STRONGHOLDS: Record<string, Stronghold> = {
       {
         name: 'Run the Roofs',
         description:
-          'During deployment near an entry point, up to d3 fighters can deploy on roofs (within 12" of centre, >9" from enemies, 3"+ high).',
+          'Each time a friendly fighter gets Outflank on the reinforcement table, set them up anywhere 3"+ vertically above the battlefield floor.',
       },
     ],
   },
@@ -448,6 +493,63 @@ export const STRONGHOLDS: Record<string, Stronghold> = {
       },
     ],
   },
+  old_village_hall: {
+    id: 'old_village_hall',
+    factionId: 'nachtwraiths',
+    name: 'Old Village Hall',
+    description: 'Haunted hall whose firelight beckons spirits from beyond the veil.',
+    specialRules: [
+      {
+        name: 'Place of Gathering',
+        description:
+          'Step 6 of Aftermath: roll 2d6. Any 6 lets you recruit 1 Grave Wretch/Shade for 0s; double 6 lets you recruit 1 Wraith for 0s.',
+      },
+      {
+        name: 'Horde of Wraiths',
+        description:
+          'When checking if warband must take a Flee test, ignore up to 3 Grave Wretches that are bloodied or taken down.',
+      },
+    ],
+  },
+  abandoned_gaol: {
+    id: 'abandoned_gaol',
+    factionId: 'nachtwraiths',
+    name: 'Abandoned Gaol',
+    description: 'Stone gaol scratched with the names of those awaiting judgment.',
+    specialRules: [
+      {
+        name: 'Death Sentence',
+        description:
+          'Step 6 after a defeat: sentence 1 enemy fighter. +1 to melee hit rolls against sentenced enemies until taken down.',
+      },
+    ],
+  },
+  astronomers_tower: {
+    id: 'astronomers_tower',
+    factionId: 'nachtwraiths',
+    name: "Astronomer's Tower",
+    description: 'Observatory where spectral scholars chart the tides of necromantic magic.',
+    specialRules: [
+      {
+        name: 'Scry the Firmament',
+        description:
+          'Start of battle roll 4d6: Double = ignore 1st miscast; Triple = Wizards +10 XP per crit cast; 2 Pairs = Wizards +1 Wl permanently; Quadruple = Wizards learn a new signature spell.',
+      },
+    ],
+  },
+  house_of_mercy: {
+    id: 'house_of_mercy',
+    factionId: 'nachtwraiths',
+    name: 'House of Mercy',
+    description: 'Forsaken convent echoing with the sorrowful cries of the abandoned.',
+    specialRules: [
+      {
+        name: 'Wailing Lamentations',
+        description:
+          'Each time a friendly fighter is killed, every Banshee in the warband earns +10 bonus XP in Step 3.',
+      },
+    ],
+  },
 };
 
 export const STRONGHOLD_UPGRADES: StrongholdUpgrade[] = [
@@ -467,8 +569,9 @@ export const STRONGHOLD_UPGRADES: StrongholdUpgrade[] = [
     factionId: 'guild',
     name: 'Kennels',
     description: 'Fenced yard for breeding and training hunting hounds.',
-    ruleTitle: 'Raised Canine',
-    ruleDescription: 'In Step 6 of Aftermath, roll d6: on 5+, recruit 1 Hunting Dog for 0 silver.',
+    ruleTitle: 'Raised Canines',
+    ruleDescription:
+      'Keep a kennels tally: in Step 6, roll d6 and add to tally. On 5+, recruit 1 Hunting Dog for 0 silver and reset tally to 0.',
   },
   {
     id: 'gm_apothecary',
@@ -492,7 +595,8 @@ export const STRONGHOLD_UPGRADES: StrongholdUpgrade[] = [
     name: 'Armourer',
     description: 'Rear forge dedicated to repairing and reinforcing armour.',
     ruleTitle: 'Heavy Infantry',
-    ruleDescription: 'Up to 3 Henchmen in your warband can be equipped with Full-Plate armour.',
+    ruleDescription:
+      'Up to 3 Henchmen can equip Full-Plate. Also keep an armourer tally: in Step 6 roll d6 + add to tally; at 10+, add Full-Plate to stash and reset tally to 0.',
   },
   {
     id: 'gm_chirurgeons_practice',
@@ -518,7 +622,8 @@ export const STRONGHOLD_UPGRADES: StrongholdUpgrade[] = [
     name: 'Breeding Pens',
     description: 'Subterranean pens where giant rats are bred.',
     ruleTitle: 'Raised Rat',
-    ruleDescription: 'In Step 6 of Aftermath, roll d6: on 5+, recruit 1 Giant Rat for 0 silver.',
+    ruleDescription:
+      'Keep a breeding tally: in Step 6 roll d6 and add to tally. On 5+, recruit 1 Giant Rat for 0 silver and reset tally to 0.',
   },
   {
     id: 'vk_warlocks_den',
@@ -569,10 +674,10 @@ export const STRONGHOLD_UPGRADES: StrongholdUpgrade[] = [
     id: 'dc_ossuary',
     factionId: 'death_covens',
     name: 'Ossuary',
-    description: 'Chamber stacked with bones ready to be raised.',
-    ruleTitle: 'Ossified Remains',
-    ruleDescription: 'Reduce the cost of recruiting Skeleton fighters by 10 silver.',
-    skeletonCostReduction: 10,
+    description: 'Chamber stacked with bones ready to fashion skeletal guards.',
+    ruleTitle: 'Skeleton Guard',
+    ruleDescription:
+      'In Step 6 of Aftermath, promote 1 Skeleton Warrior to Skeleton Guard (max 3; Mv 4", Bl 3+, Bw 4+, Ar 6+, In 3, Wl 3, Lf 5).',
   },
   {
     id: 'dc_exhumed_crypt',
@@ -640,7 +745,8 @@ export const STRONGHOLD_UPGRADES: StrongholdUpgrade[] = [
     name: 'Flykeeper',
     description: 'Keeper of hives of Bloat Flies.',
     ruleTitle: 'Hive-spawn',
-    ruleDescription: 'In Step 6 of Aftermath, roll d6: on 5+, recruit 1 Bloat Fly for 0 silver.',
+    ruleDescription:
+      'Keep a hive tally: in Step 6 roll d6 and add to tally. On 7+, recruit 1 Bloat Fly for 0 silver and reset tally to 0.',
   },
   {
     id: 'bc_bell_tower',
@@ -658,6 +764,59 @@ export const STRONGHOLD_UPGRADES: StrongholdUpgrade[] = [
     description: 'Blackened oak alms box filled with offerings from the faithful.',
     ruleTitle: 'Congregation Collection',
     ruleDescription: 'When collecting stronghold income after a defeat, receive +3d6 silver.',
+  },
+  // Nachtwraiths
+  {
+    id: 'nw_oubliette',
+    factionId: 'nachtwraiths',
+    name: 'Oubliette',
+    description: 'Dark pit beneath the stronghold housing a captive spirit.',
+    ruleTitle: "The Oubliette's Prisoner",
+    ruleDescription:
+      'If fewer than 2 Brutes, roll d6 in Step 6 and add to tally: at 10+, recruit a Revenant Host for 0 silver.',
+  },
+  {
+    id: 'nw_warden_chambers',
+    factionId: 'nachtwraiths',
+    name: 'Warden Chambers',
+    description: 'Chambers reinforcing the necromantic bindings of Grave Wretches.',
+    ruleTitle: 'Wardens',
+    ruleDescription:
+      'In Step 6, promote 1 Grave Wretch to Warden (max 3; Mv 5", Bl 4+, Bw 6+, Ar 5+, In 3, Wl 3, Lf 4).',
+  },
+  {
+    id: 'nw_amethyst_lodestone',
+    factionId: 'nachtwraiths',
+    name: 'Amethyst Lodestone',
+    description: 'Dark crystal spire tethering banished souls to the stronghold.',
+    ruleTitle: 'Anchored Spirit',
+    ruleDescription: 'In Step 2 of Aftermath, re-roll 1 injury roll made for a friendly fighter.',
+  },
+  {
+    id: 'nw_chandlery',
+    factionId: 'nachtwraiths',
+    name: 'Chandlery',
+    description: 'Spectral candlemaker crafting necromantic Mortuary Candles.',
+    ruleTitle: "The Candlemaker's Work",
+    ruleDescription:
+      'In Step 6, receive 1 Mortuary Candle (Consumable for Leaders/Champions: once per battle re-roll 1 attack roll).',
+  },
+  {
+    id: 'nw_ferryman',
+    factionId: 'nachtwraiths',
+    name: 'Ferryman',
+    description: 'Phantom ferryman plying the City canals by moonlight.',
+    ruleTitle: 'Waterway Passage',
+    ruleDescription: 'Each aftermath sequence, gain 1 exploration re-roll.',
+  },
+  {
+    id: 'nw_disenchantment_hall',
+    factionId: 'nachtwraiths',
+    name: 'Disenchantment Hall',
+    description: 'Workshop where wretches dismantle mortal trinkets.',
+    ruleTitle: 'Arcane Extraction',
+    ruleDescription:
+      'Keep tally of Curiosities sold: at 5+, in Step 6 pick 3 Vials of Poison, Book of Funeral Rites, Writ of Sorcery, or Ivory Memento Mori and reset tally.',
   },
 ];
 
@@ -980,7 +1139,7 @@ export const FIGHTER_TEMPLATES: FighterTemplate[] = [
     cost: 140,
     keywords: ['Leader', 'Verminkin', 'Assassin'],
     stats: { move: '6"', blade: 3, bow: 4, armour: 6, initiative: 4, willpower: 3, life: 6 },
-    wargearLists: ['Main List', 'Champion List'],
+    wargearLists: ['Main List', 'Assassin List'],
     startingExperience: '60+d6',
     startingSkillPicks: 1,
     spellLoreIds: [],
@@ -990,6 +1149,10 @@ export const FIGHTER_TEMPLATES: FighterTemplate[] = [
       {
         name: 'One-cut, One-kill',
         description: 'Melee attacks score critical hits on natural 5 or 6 in the same activation as a Charge Move.',
+      },
+      {
+        name: 'Uncanny Dodge',
+        description: 'Ignore Rend value of attacks targeting this fighter unless weapon has Blast or Flame trait.',
       },
       { name: 'Skilled Killer', description: 'When recruited, pick 1 skill.' },
     ],
@@ -1019,7 +1182,7 @@ export const FIGHTER_TEMPLATES: FighterTemplate[] = [
     name: 'Sparkseer',
     role: 'Leader',
     limit: 1,
-    cost: 130,
+    cost: 125,
     keywords: ['Leader', 'Verminkin'],
     stats: { move: '6"', blade: 4, bow: 4, armour: 6, initiative: 4, willpower: 3, life: 5 },
     wargearLists: ['Main List', 'Champion List', 'Sparkseer List'],
@@ -1090,10 +1253,10 @@ export const FIGHTER_TEMPLATES: FighterTemplate[] = [
     name: "Assassin's Apprentice",
     role: 'Champion',
     limit: null,
-    cost: 90,
+    cost: 95,
     keywords: ['Champion', 'Verminkin', 'Assassin'],
     stats: { move: '6"', blade: 4, bow: 4, armour: 6, initiative: 4, willpower: 3, life: 5 },
-    wargearLists: ['Main List', 'Champion List'],
+    wargearLists: ['Main List', 'Assassin List'],
     startingExperience: '40+d6',
     startingSkillPicks: 0,
     spellLoreIds: [],
@@ -1103,6 +1266,10 @@ export const FIGHTER_TEMPLATES: FighterTemplate[] = [
       {
         name: 'One-cut, One-kill',
         description: 'Melee attacks score critical hits on natural 5 or 6 in the same activation as a Charge Move.',
+      },
+      {
+        name: 'Uncanny Dodge',
+        description: 'Ignore Rend value of attacks targeting this fighter unless weapon has Blast or Flame trait.',
       },
     ],
     quote: '"You won\'t see me coming, Guilder..."',
@@ -1131,7 +1298,7 @@ export const FIGHTER_TEMPLATES: FighterTemplate[] = [
     name: "Sparkseer's Apprentice",
     role: 'Champion',
     limit: 2,
-    cost: 85,
+    cost: 80,
     keywords: ['Champion', 'Verminkin'],
     stats: { move: '6"', blade: 4, bow: 4, armour: 6, initiative: 4, willpower: 3, life: 4 },
     wargearLists: ['Main List', 'Champion List', 'Sparkseer List'],
@@ -1458,7 +1625,7 @@ export const FIGHTER_TEMPLATES: FighterTemplate[] = [
     factionId: 'death_covens',
     name: 'Manservant',
     role: 'Henchman',
-    limit: 3,
+    limit: 1,
     cost: 45,
     keywords: ['Henchman', 'Demi-human'],
     stats: { move: '5"', blade: 4, bow: 6, armour: 6, initiative: 3, willpower: 3, life: 4 },
@@ -1468,7 +1635,12 @@ export const FIGHTER_TEMPLATES: FighterTemplate[] = [
     spellLoreIds: [],
     signatureSpellPicks: 0,
     preparesRandomSpellsPerLore: 0,
-    specialRules: [],
+    specialRules: [
+      {
+        name: "Master's Bidding",
+        description: 'While within 12" of their leader, re-roll 1 attack roll each time this fighter makes a melee attack.',
+      },
+    ],
     quote: '"Yes, m\'lord?"',
   },
   {
@@ -1486,7 +1658,10 @@ export const FIGHTER_TEMPLATES: FighterTemplate[] = [
     spellLoreIds: [],
     signatureSpellPicks: 0,
     preparesRandomSpellsPerLore: 0,
-    specialRules: [{ name: 'Unshakeable', description: 'Ignores Fear and all rules that cause scatter.' }],
+    specialRules: [
+      { name: 'Unshakeable', description: 'Ignores Fear and all rules that cause scatter.' },
+      { name: 'Hollow Existence', description: 'Cannot earn experience or make off-hand attacks.' },
+    ],
   },
   {
     id: 'zombie',
@@ -1505,7 +1680,10 @@ export const FIGHTER_TEMPLATES: FighterTemplate[] = [
     spellLoreIds: [],
     signatureSpellPicks: 0,
     preparesRandomSpellsPerLore: 0,
-    specialRules: [{ name: 'Unshakeable', description: 'Ignores Fear and all rules that cause scatter.' }],
+    specialRules: [
+      { name: 'Unshakeable', description: 'Ignores Fear and all rules that cause scatter.' },
+      { name: 'Hollow Existence', description: 'Cannot earn experience or make off-hand attacks.' },
+    ],
   },
   {
     id: 'zombie_ogre',
@@ -1522,7 +1700,10 @@ export const FIGHTER_TEMPLATES: FighterTemplate[] = [
     spellLoreIds: [],
     signatureSpellPicks: 0,
     preparesRandomSpellsPerLore: 0,
-    specialRules: [{ name: 'Unshakeable', description: 'Ignores Fear and all rules that cause scatter.' }],
+    specialRules: [
+      { name: 'Unshakeable', description: 'Ignores Fear and all rules that cause scatter.' },
+      { name: 'Hollow Existence', description: 'Cannot earn experience or make off-hand attacks.' },
+    ],
   },
   {
     id: 'gargoyle',
@@ -1541,7 +1722,10 @@ export const FIGHTER_TEMPLATES: FighterTemplate[] = [
     spellLoreIds: [],
     signatureSpellPicks: 0,
     preparesRandomSpellsPerLore: 0,
-    specialRules: [{ name: 'Unshakeable', description: 'Ignores Fear and all rules that cause scatter.' }],
+    specialRules: [
+      { name: 'Unshakeable', description: 'Ignores Fear and all rules that cause scatter.' },
+      { name: 'Hollow Existence', description: 'Cannot earn experience or make off-hand attacks.' },
+    ],
   },
   {
     id: 'dire_bat',
@@ -1699,7 +1883,8 @@ export const FIGHTER_TEMPLATES: FighterTemplate[] = [
     specialRules: [
       {
         name: 'Ram Horns',
-        description: 'After finishing a Charge Move, hit 1 engaged enemy with 2 attacks (Rend -1, Dmg 1).',
+        description:
+          'When making a melee attack after charging this activation, attacks with Ram Horns (1 Atk, Rend -1, Dmg 1, Crit d3, Natural Weapon) in addition to other weapons.',
       },
       {
         name: 'Darkcloven Magic',
@@ -1790,7 +1975,8 @@ export const FIGHTER_TEMPLATES: FighterTemplate[] = [
     specialRules: [
       {
         name: 'Ram Horns',
-        description: 'After finishing a Charge Move, hit 1 engaged enemy with 2 attacks (Rend -1, Dmg 1).',
+        description:
+          'When making a melee attack after charging this activation, attacks with Ram Horns (1 Atk, Rend -1, Dmg 1, Crit d3, Natural Weapon) in addition to other weapons.',
       },
     ],
     quote: '"Feast on flesh!"',
@@ -1903,6 +2089,290 @@ export const FIGHTER_TEMPLATES: FighterTemplate[] = [
     preparesRandomSpellsPerLore: 0,
     specialRules: [],
   },
+  // ================= NACHTWRAITHS =================
+  {
+    id: 'wraith_lord',
+    factionId: 'nachtwraiths',
+    name: 'Wraith Lord',
+    role: 'Leader',
+    limit: 1,
+    cost: 145,
+    keywords: ['Leader', 'Wraith', 'Undead', 'Fly'],
+    stats: { move: '5"', blade: 3, bow: 6, armour: 5, initiative: 4, willpower: 4, life: 6 },
+    wargearLists: ['Wraith List', 'Champion List'],
+    startingExperience: '60+d6',
+    startingSkillPicks: 2,
+    spellLoreIds: [],
+    signatureSpellPicks: 0,
+    preparesRandomSpellsPerLore: 0,
+    specialRules: [
+      { name: 'Immortal Lord', description: 'When recruited, pick 2 skills.' },
+      { name: 'Ethereal', description: 'Ignore Rend unless attacking weapon has the Arcane trait.' },
+    ],
+    quote: '"Follow my lantern\'s light, and let the living know thy wrath."',
+  },
+  {
+    id: 'executioner',
+    factionId: 'nachtwraiths',
+    name: 'Executioner',
+    role: 'Leader',
+    limit: 1,
+    cost: 165,
+    keywords: ['Leader', 'Wraith', 'Undead', 'Fly'],
+    stats: { move: '5"', blade: 3, bow: 6, armour: 5, initiative: 3, willpower: 3, life: 6 },
+    wargearLists: ['Wraith List', 'Champion List'],
+    includedWargearIds: ['executioners_axe'],
+    startingExperience: '60+d6',
+    startingSkillPicks: 1,
+    spellLoreIds: [],
+    signatureSpellPicks: 0,
+    preparesRandomSpellsPerLore: 0,
+    specialRules: [
+      { name: 'Immortal Champion', description: 'When recruited, pick 1 skill.' },
+      { name: 'Ethereal', description: 'Ignore Rend unless attacking weapon has the Arcane trait.' },
+    ],
+    quote: '"Thy judgement has come. Kneel before me."',
+  },
+  {
+    id: 'amethyst_high_mage',
+    factionId: 'nachtwraiths',
+    name: 'Amethyst High Mage',
+    role: 'Leader',
+    limit: 1,
+    cost: 165,
+    keywords: ['Leader', 'Wraith', 'Undead', 'Wizard', 'Fly'],
+    stats: { move: '5"', blade: 4, bow: 6, armour: 5, initiative: 3, willpower: 5, life: 5 },
+    wargearLists: ['Champion List', 'Practitioner List'],
+    startingExperience: '60+d6',
+    startingSkillPicks: 0,
+    spellLoreIds: ['dark_moon'],
+    signatureSpellPicks: 2,
+    preparesRandomSpellsPerLore: 1,
+    specialRules: [
+      {
+        name: 'Master of Dark Magic',
+        description: 'Knows Lore of the Dark Moon. Pick 2 signature spells; prepares 1 random spell.',
+      },
+      { name: 'Ethereal', description: 'Ignore Rend unless attacking weapon has the Arcane trait.' },
+    ],
+    quote: '"The body is merely a vessel for the soul."',
+  },
+  {
+    id: 'banshee_matriarch',
+    factionId: 'nachtwraiths',
+    name: 'Banshee Matriarch',
+    role: 'Leader',
+    limit: 1,
+    cost: 185,
+    keywords: ['Leader', 'Wraith', 'Undead', 'Wizard', 'Fly'],
+    stats: { move: '5"', blade: 4, bow: 6, armour: 5, initiative: 3, willpower: 5, life: 6 },
+    wargearLists: ['Champion List', 'Practitioner List'],
+    includedWargearIds: ['spectral_touch'],
+    startingExperience: '60+d6',
+    startingSkillPicks: 0,
+    spellLoreIds: ['pale_moon'],
+    signatureSpellPicks: 2,
+    preparesRandomSpellsPerLore: 1,
+    specialRules: [
+      {
+        name: 'Master of Pale Magic',
+        description: 'Knows Lore of the Pale Moon. Pick 2 signature spells; prepares 1 random spell.',
+      },
+      { name: 'Ethereal', description: 'Ignore Rend unless attacking weapon has the Arcane trait.' },
+      {
+        name: 'Banshee Scream [Action]',
+        description: 'Closest visible enemy within 9": roll d6+Wl vs target d6+Wl; if >=, target suffers d3 damage.',
+      },
+    ],
+    quote: '"Gather unto me, wayward spirits."',
+  },
+  {
+    id: 'amethyst_mage',
+    factionId: 'nachtwraiths',
+    name: 'Amethyst Mage',
+    role: 'Champion',
+    limit: 1,
+    cost: 120,
+    keywords: ['Champion', 'Wraith', 'Undead', 'Wizard', 'Fly'],
+    stats: { move: '5"', blade: 4, bow: 6, armour: 5, initiative: 3, willpower: 4, life: 4 },
+    wargearLists: ['Champion List', 'Practitioner List'],
+    startingExperience: '40+d6',
+    startingSkillPicks: 0,
+    spellLoreIds: ['dark_moon'],
+    signatureSpellPicks: 1,
+    preparesRandomSpellsPerLore: 1,
+    specialRules: [
+      {
+        name: 'Dark Magic',
+        description: 'Knows Lore of the Dark Moon. Pick 1 signature spell; prepares 1 random spell.',
+      },
+      { name: 'Ethereal', description: 'Ignore Rend unless attacking weapon has the Arcane trait.' },
+    ],
+    quote: '"The veil between life and death thins below the waxing moon."',
+  },
+  {
+    id: 'banshee_witch',
+    factionId: 'nachtwraiths',
+    name: 'Banshee Witch',
+    role: 'Champion',
+    limit: 1,
+    cost: 135,
+    keywords: ['Champion', 'Wraith', 'Undead', 'Wizard', 'Fly'],
+    stats: { move: '5"', blade: 3, bow: 6, armour: 5, initiative: 3, willpower: 4, life: 5 },
+    wargearLists: ['Champion List', 'Practitioner List'],
+    includedWargearIds: ['spectral_touch'],
+    startingExperience: '40+d6',
+    startingSkillPicks: 0,
+    spellLoreIds: ['pale_moon'],
+    signatureSpellPicks: 1,
+    preparesRandomSpellsPerLore: 1,
+    specialRules: [
+      {
+        name: 'Pale Magic',
+        description: 'Knows Lore of the Pale Moon. Pick 1 signature spell; prepares 1 random spell.',
+      },
+      { name: 'Ethereal', description: 'Ignore Rend unless attacking weapon has the Arcane trait.' },
+      {
+        name: 'Banshee Scream [Action]',
+        description: 'Closest visible enemy within 9": roll d6+Wl vs target d6+Wl; if >=, target suffers d3 damage.',
+      },
+    ],
+    quote: '"In pale moonlight, hear my song."',
+  },
+  {
+    id: 'wraith_champion',
+    factionId: 'nachtwraiths',
+    name: 'Wraith Champion',
+    role: 'Champion',
+    limit: null,
+    cost: 110,
+    keywords: ['Champion', 'Wraith', 'Undead', 'Fly'],
+    stats: { move: '5"', blade: 3, bow: 6, armour: 5, initiative: 3, willpower: 3, life: 5 },
+    wargearLists: ['Wraith List', 'Champion List'],
+    startingExperience: '40+d6',
+    startingSkillPicks: 1,
+    spellLoreIds: [],
+    signatureSpellPicks: 0,
+    preparesRandomSpellsPerLore: 0,
+    specialRules: [
+      { name: 'Immortal Champion', description: 'When recruited, pick 1 skill.' },
+      { name: 'Ethereal', description: 'Ignore Rend unless attacking weapon has the Arcane trait.' },
+    ],
+    quote: '"The harvest of souls has come."',
+  },
+  {
+    id: 'wraith',
+    factionId: 'nachtwraiths',
+    name: 'Wraith',
+    role: 'Henchman',
+    limit: null,
+    cost: 70,
+    keywords: ['Henchman', 'Wraith', 'Undead', 'Fly'],
+    stats: { move: '5"', blade: 4, bow: 4, armour: 5, initiative: 3, willpower: 3, life: 4 },
+    wargearLists: ['Wraith List'],
+    startingExperience: '20+d6',
+    startingSkillPicks: 0,
+    spellLoreIds: [],
+    signatureSpellPicks: 0,
+    preparesRandomSpellsPerLore: 0,
+    specialRules: [
+      { name: 'Ethereal', description: 'Ignore Rend unless attacking weapon has the Arcane trait.' },
+    ],
+    quote: '"Let the living suffer."',
+  },
+  {
+    id: 'banshee',
+    factionId: 'nachtwraiths',
+    name: 'Banshee',
+    role: 'Henchman',
+    limit: null,
+    cost: 90,
+    keywords: ['Henchman', 'Wraith', 'Banshee', 'Undead', 'Fly'],
+    stats: { move: '5"', blade: 4, bow: 6, armour: 5, initiative: 3, willpower: 3, life: 4 },
+    wargearLists: [],
+    cannotEquipOtherWargear: true,
+    includedWargearIds: ['spectral_touch'],
+    startingExperience: '20+d6',
+    startingSkillPicks: 0,
+    spellLoreIds: [],
+    signatureSpellPicks: 0,
+    preparesRandomSpellsPerLore: 0,
+    specialRules: [
+      { name: 'Ethereal', description: 'Ignore Rend unless attacking weapon has the Arcane trait.' },
+      {
+        name: 'Banshee Scream [Action]',
+        description: 'Closest visible enemy within 9": roll d6+Wl vs target d6+Wl; if >=, target suffers d3 damage.',
+      },
+    ],
+    quote: '"You shall know my sorrow..."',
+  },
+  {
+    id: 'grave_wretch',
+    factionId: 'nachtwraiths',
+    name: 'Grave Wretch',
+    role: 'Henchman',
+    limit: null,
+    cost: 30,
+    keywords: ['Henchman', 'Wraith', 'Undead', 'Fly'],
+    stats: { move: '5"', blade: 5, bow: 6, armour: 6, initiative: 2, willpower: 2, life: 3 },
+    wargearLists: ['Wretch List'],
+    startingExperience: '0',
+    startingSkillPicks: 0,
+    spellLoreIds: [],
+    signatureSpellPicks: 0,
+    preparesRandomSpellsPerLore: 0,
+    specialRules: [
+      { name: 'Ethereal', description: 'Ignore Rend unless attacking weapon has the Arcane trait.' },
+      { name: 'Hollow Existence', description: 'Cannot earn experience or make off-hand attacks.' },
+    ],
+  },
+  {
+    id: 'revenant_host',
+    factionId: 'nachtwraiths',
+    name: 'Revenant Host',
+    role: 'Brute',
+    limit: null,
+    cost: 145,
+    keywords: ['Brute', 'Wraith', 'Undead', 'Fly'],
+    stats: { move: '5"', blade: 4, bow: 6, armour: 5, initiative: 3, willpower: 3, life: 8 },
+    wargearLists: [],
+    cannotEquipOtherWargear: true,
+    includedWargearIds: ['spectral_claws'],
+    startingExperience: '20+d6',
+    startingSkillPicks: 0,
+    spellLoreIds: [],
+    signatureSpellPicks: 0,
+    preparesRandomSpellsPerLore: 0,
+    specialRules: [
+      { name: 'Ethereal', description: 'Ignore Rend unless attacking weapon has the Arcane trait.' },
+    ],
+    quote: '"We rise as one."',
+  },
+  {
+    id: 'spectral_horseman',
+    factionId: 'nachtwraiths',
+    name: 'Spectral Horseman',
+    role: 'Brute',
+    limit: null,
+    cost: 130,
+    keywords: ['Brute', 'Wraith', 'Undead', 'Fly'],
+    stats: { move: '8"', blade: 4, bow: 6, armour: 5, initiative: 3, willpower: 3, life: 6 },
+    wargearLists: ['Horseman List'],
+    startingExperience: '20+d6',
+    startingSkillPicks: 0,
+    spellLoreIds: [],
+    signatureSpellPicks: 0,
+    preparesRandomSpellsPerLore: 0,
+    specialRules: [
+      { name: 'Ethereal', description: 'Ignore Rend unless attacking weapon has the Arcane trait.' },
+      {
+        name: 'Ride Them Down',
+        description:
+          'When making a melee attack after charging this activation, attacks with Trampling Hooves (2 Atk, Rend -, Dmg 1, Crit d3, Natural Weapon) in addition to other weapons.',
+      },
+    ],
+    quote: '"Death rides this night."',
+  },
 ];
 
 export const FACTION_NAME_TABLES = {
@@ -1968,6 +2438,21 @@ export const FACTION_NAME_TABLES = {
       'the Mock Redeemer', 'the Page of Poxes', 'the Pale Reckoning',
       'the Saint Defiled', 'the Unclean', 'the Unhallowed One',
       'the Unshriven', 'the Withered Posie', 'Warden of the Festering Covenant',
+    ],
+  },
+  nachtwraiths: {
+    firstNames: [
+      'Aethel', 'Aldous', 'Bram', 'Caelum', 'Corvin', 'Dorian',
+      'Edmund', 'Faelan', 'Gideon', 'Hector', 'Ivor', 'Jareth',
+      'Kael', 'Lucian', 'Malakor', 'Moros', 'Nereus', 'Orin',
+      'Percival', 'Quentin', 'Raven', 'Severin', 'Theron', 'Ulric',
+      'Vesper', 'Wulfric', 'Xander', 'Yorick', 'Zephaniah', 'Alaric',
+      'Bartholomew', 'Cassian', 'Draven', 'Ezekiel', 'Garrick', 'Helios',
+    ],
+    epithets: [
+      'of the Pale Moon', 'the Restless', 'the Bound', 'of the Silent Gaol',
+      'the Hollow', 'the Wailing', 'of the Forsaken Bell', 'the Executioner',
+      'the Cold Flame', 'of the Shrouded Lantern', 'the Unforgiven', 'the Spectral',
     ],
   },
 };
@@ -2078,6 +2563,21 @@ export const WARBAND_NAME_TABLES: Record<
       'Rabble', 'Synod',
     ],
   },
+  nachtwraiths: {
+    adjectives: [
+      'Amethyst', 'Ashen', 'Bound', 'Cold', 'Ethereal', 'Forsaken', 'Ghastly',
+      'Hollow', 'Moonlit', 'Pale', 'Phantom', 'Restless', 'Shrouded', 'Spectral', 'Wailing',
+    ],
+    themes: [
+      'Bell', 'Candelabra', 'Choir', 'Eclipse', 'Gallows', 'Gaol', 'Hourglass',
+      'Lantern', 'Moon', 'Scythe', 'Shade', 'Shroud', 'Spectre', 'Veil', 'Wisp',
+    ],
+    groups: [
+      'Apparitions', 'Banshees', 'Choir', 'Convent', 'Covenant', 'Haunting',
+      'Host', 'Phantoms', 'Procession', 'Revenants', 'Scholars', 'Shades',
+      'Souls', 'Spirits', 'Wraiths',
+    ],
+  },
 };
 
 export const ORIGIN_WARBAND_NAME_TABLES: Record<
@@ -2170,5 +2670,27 @@ export const ORIGIN_WARBAND_NAME_TABLES: Record<
     adjectives: ['Blessed', 'Frenzied', 'Infected', 'Leprous', 'Maddened', 'Martyred', 'Penitent', 'Ragged', 'Sore-Covered', 'Wretched'],
     themes: ['Beggar', 'Bell', 'Crutch', 'Flail', 'Gutter', 'Martyr', 'Pox', 'Pulpit', 'Rag', 'Sore'],
     groups: ['Brethren', 'Congregation', 'Crowd', 'Cultists', 'Flagellants', 'Flock', 'Mob', 'Pilgrims', 'Rabble', 'Saints'],
+  },
+
+  // Nachtwraiths
+  massacred_hamlet: {
+    adjectives: ['Ashen', 'Burned', 'Forsaken', 'Massacred', 'Pale', 'Restless', 'Slain', 'Sorrowful', 'Vengeful', 'Wronged'],
+    themes: ['Cottage', 'Ember', 'Field', 'Hearth', 'Lantern', 'Scythe', 'Shroud', 'Village', 'Well', 'Wheat'],
+    groups: ['Dead', 'Folk', 'Ghosts', 'Haunting', 'Host', 'Neighbours', 'Phantoms', 'Spirits', 'Villagers', 'Wraiths'],
+  },
+  condemned_souls: {
+    adjectives: ['Bound', 'Chained', 'Condemned', 'Doomed', 'Executed', 'Grim', 'Hanged', 'Judged', 'Sentenced', 'Shackled'],
+    themes: ['Axe', 'Block', 'Chain', 'Gallows', 'Gaol', 'Iron', 'Key', 'Noose', 'Sentence', 'Warden'],
+    groups: ['Condemned', 'Convicts', 'Executioners', 'Guilty', 'Judges', 'Prisoners', 'Procession', 'Shades', 'Souls', 'Wretches'],
+  },
+  amethyst_scholars: {
+    adjectives: ['Amethyst', 'Astral', 'Exiled', 'Forbidden', 'Immortal', 'Lunar', 'Mystic', 'Obsidian', 'Starlit', 'Veiled'],
+    themes: ['Astrolabe', 'Crystal', 'Eclipse', 'Hourglass', 'Lodestone', 'Moon', 'Observatory', 'Star', 'Tome', 'Vortex'],
+    groups: ['Arcanists', 'Astronomers', 'Cabal', 'Circle', 'Conclave', 'Mages', 'Order', 'Scholars', 'Seers', 'Sorcerers'],
+  },
+  forsaken_convent: {
+    adjectives: ['Abandoned', 'Bitter', 'Famine-Worn', 'Forsaken', 'Grieving', 'Hollow', 'Keening', 'Mourning', 'Spiteful', 'Wailing'],
+    themes: ['Altar', 'Bell', 'Candle', 'Chalice', 'Cloister', 'Habit', 'Hymn', 'Mercy', 'Tears', 'Veil'],
+    groups: ['Banshees', 'Choir', 'Convent', 'Mourners', 'Nuns', 'Sisters', 'Sisterhood', 'Vigils', 'Wailers', 'Witches'],
   },
 };

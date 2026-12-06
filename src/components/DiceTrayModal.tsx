@@ -78,7 +78,7 @@ export const DiceTrayModal: React.FC<DiceTrayModalProps> = ({ open, onClose }) =
     const r = rollD6();
     const text =
       r <= 2
-        ? 'No Sight, No Sound (does not arrive this round)'
+        ? 'Delayed (arrives automatically next round using Arrival)'
         : r <= 5
         ? 'Arrival (within 3" of entry edge, >6" from enemies)'
         : 'Outflank (within 3" of any edge, >6" from enemies)';
