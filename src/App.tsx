@@ -348,7 +348,7 @@ export const App: React.FC = () => {
               onChange={(e) => setLang(e.target.value as Language)}
             >
               <option value="en">English (Official v1.20)</option>
-              <option value="es">Español (UI partial — translation in progress)</option>
+              <option value="es">Español (Fanmade v1.20)</option>
             </select>
             <span className="small muted">{t('languageHint')}</span>
           </div>
