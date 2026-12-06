@@ -921,6 +921,9 @@ export const CampaignView: React.FC<CampaignViewProps> = ({
         });
         return { ...f, injuries: remaining };
       });
+      if (logs.length === 0) {
+        logs.push('No fighters currently have temporary injuries to recuperate.');
+      }
       return {
         ...wb,
         fighters: nextFighters,
@@ -1850,7 +1853,7 @@ export const CampaignView: React.FC<CampaignViewProps> = ({
               </div>
 
               {downtimeLog.map((l, i) => (
-                <div key={i} className="small">
+                <div key={i} className="small card-elevated">
                   {l}
                 </div>
               ))}
