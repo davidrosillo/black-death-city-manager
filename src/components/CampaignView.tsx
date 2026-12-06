@@ -26,6 +26,7 @@ import {
 } from '../data/campaignAndScenarios';
 import { DicePromptModal, type DicePromptRequest } from './DicePromptModal';
 import { ModalDialog } from './ModalDialog';
+import { useI18n } from '../i18n';
 import type {
   ActiveAftermathState,
   OwnedFighter,
@@ -95,6 +96,7 @@ export const CampaignView: React.FC<CampaignViewProps> = ({
   onGoToRoster,
   onReturnToBattle,
 }) => {
+  const { lang, t, loc } = useI18n();
   const af = warband.activeAftermath ?? null;
   const [subMode, setSubMode] = useState<'overview' | 'aftermath'>(af ? 'aftermath' : 'overview');
   useEffect(() => {
@@ -1015,7 +1017,7 @@ export const CampaignView: React.FC<CampaignViewProps> = ({
           aria-selected={subMode === 'overview'}
           onClick={() => setSubMode('overview')}
         >
-          Stronghold & Holdings
+          {lang === 'es' ? 'Bastión y Posesiones' : 'Stronghold & Holdings'}
         </button>
         <button
           type="button"
@@ -1024,7 +1026,7 @@ export const CampaignView: React.FC<CampaignViewProps> = ({
           aria-selected={subMode === 'aftermath'}
           onClick={() => setSubMode('aftermath')}
         >
-          Aftermath Sequence (7 Steps)
+          {lang === 'es' ? 'Secuencia Posterior a la Batalla (7 pasos)' : 'Aftermath Sequence (7 Steps)'}
         </button>
       </div>
 
@@ -1034,20 +1036,20 @@ export const CampaignView: React.FC<CampaignViewProps> = ({
             <div className="row-between">
               <div className="row-wrap">
                 <Castle size={18} color="var(--gold)" aria-hidden="true" />
-                <h2>{stronghold?.name ?? 'Stronghold'}</h2>
+                <h2>{stronghold ? loc(stronghold.name) : t('strongholdLabel')}</h2>
               </div>
               <span className="badge badge-gold">
-                Level {shLevel.level} ({warband.battlesFought} battles)
+                {lang === 'es' ? `Nivel ${shLevel.level} (${warband.battlesFought} batallas)` : `Level ${shLevel.level} (${warband.battlesFought} battles)`}
               </span>
             </div>
             <p className="small muted">{stronghold?.description}</p>
             <div className="kpi-grid">
               <div className="kpi-box">
-                <div className="kpi-label">Stronghold Income</div>
-                <div className="kpi-value">{shLevel.incomeExpr}s</div>
+                <div className="kpi-label">{lang === 'es' ? 'Ingresos del Bastión' : 'Stronghold Income'}</div>
+                <div className="kpi-value">{shLevel.incomeExpr}{lang === 'es' ? 'p' : 's'}</div>
               </div>
               <div className="kpi-box">
-                <div className="kpi-label">Upgrades Unlocked</div>
+                <div className="kpi-label">{lang === 'es' ? 'Mejoras Desbloqueadas' : 'Upgrades Unlocked'}</div>
                 <div className="kpi-value">
                   {warband.strongholdUpgradeIds.length} / {shLevel.maxUpgrades}
                 </div>
@@ -1056,25 +1058,27 @@ export const CampaignView: React.FC<CampaignViewProps> = ({
 
             {stronghold?.specialRules.map((sr) => (
               <div key={sr.name} className="card-elevated small">
-                <strong>{sr.name}:</strong> {sr.description}
+                <strong>{loc(sr.name)}:</strong> {sr.description}
               </div>
             ))}
 
             <div className="row-between">
-              <h3>Stronghold Upgrades</h3>
+              <h3>{t('strongholdUpgrades')}</h3>
               {warband.strongholdUpgradeIds.length < shLevel.maxUpgrades && (
                 <button
                   type="button"
                   className="btn btn-sm btn-primary"
                   onClick={() => setShowUpgradeModal(true)}
                 >
-                  <Plus size={14} aria-hidden="true" /> Pick Upgrade
+                  <Plus size={14} aria-hidden="true" /> {lang === 'es' ? 'Elegir Mejora' : 'Pick Upgrade'}
                 </button>
               )}
             </div>
             {warband.strongholdUpgradeIds.length === 0 ? (
               <p className="small muted">
-                Unlock 1st upgrade after 3 battles and 2nd after 8 battles.
+                {lang === 'es'
+                  ? 'Desbloquea la 1.ª mejora tras 3 batallas y la 2.ª tras 8 batallas.'
+                  : 'Unlock 1st upgrade after 3 battles and 2nd after 8 battles.'}
               </p>
             ) : (
               warband.strongholdUpgradeIds.map((uId) => {
@@ -1084,7 +1088,7 @@ export const CampaignView: React.FC<CampaignViewProps> = ({
                   <div key={u.id} className="card-elevated small">
                     <div className="row-between">
                       <strong>
-                        {u.name} — {u.ruleTitle}
+                        {loc(u.name)} — {loc(u.ruleTitle)}
                       </strong>
                       <button
                         type="button"
@@ -1096,7 +1100,7 @@ export const CampaignView: React.FC<CampaignViewProps> = ({
                           }))
                         }
                       >
-                        Remove
+                        {t('remove')}
                       </button>
                     </div>
                     <div className="muted">{u.ruleDescription}</div>
@@ -1110,7 +1114,7 @@ export const CampaignView: React.FC<CampaignViewProps> = ({
             <div className="row-between">
               <div className="row-wrap">
                 <Building2 size={18} aria-hidden="true" />
-                <h2>Holdings ({warband.holdings.length} / 5)</h2>
+                <h2>{lang === 'es' ? `Posesiones (${warband.holdings.length} / 5)` : `Holdings (${warband.holdings.length} / 5)`}</h2>
               </div>
               <button
                 type="button"
@@ -1118,12 +1122,12 @@ export const CampaignView: React.FC<CampaignViewProps> = ({
                 disabled={warband.holdings.length >= 5}
                 onClick={() => setShowAddHoldingModal(true)}
               >
-                <Plus size={14} aria-hidden="true" /> Add Holding
+                <Plus size={14} aria-hidden="true" /> {t('addHolding')}
               </button>
             </div>
 
             {warband.holdings.length === 0 ? (
-              <p className="muted">You do not control any Holdings yet.</p>
+              <p className="muted">{t('noHoldingsYet')}</p>
             ) : (
               warband.holdings.map((h) => {
                 const tpl = HOLDINGS.find((x) => x.id === h.holdingId);
@@ -1132,7 +1136,7 @@ export const CampaignView: React.FC<CampaignViewProps> = ({
                   <div key={h.instanceId} className="card-elevated">
                     <div className="row-between">
                       <div>
-                        <strong>{tpl.name}</strong>{' '}
+                        <strong>{loc(tpl.name)}</strong>{' '}
                         {tpl.isRansack && <span className="badge badge-warning">Ransack</span>}
                         <div className="small muted">Income: {tpl.incomeFormula}</div>
                         {tpl.specialRule && (
@@ -1242,16 +1246,16 @@ export const CampaignView: React.FC<CampaignViewProps> = ({
       {subMode === 'aftermath' && (
         <section className="card">
           <div className="row-between">
-            <h2>Aftermath — Step {aftermathStep} of 7</h2>
+            <h2>{lang === 'es' ? `Secuencia Posterior — Paso ${aftermathStep} de 7` : `Aftermath — Step ${aftermathStep} of 7`}</h2>
             <div className="row-wrap">
               {warband.activeBattle && (
                 <button
                   type="button"
                   className="btn btn-sm btn-ghost"
                   onClick={cancelAftermathToBattle}
-                  title="Return to active battle without finishing aftermath"
+                  title={lang === 'es' ? 'Volver a la batalla activa sin terminar la secuencia posterior' : 'Return to active battle without finishing aftermath'}
                 >
-                  <ChevronLeft size={16} aria-hidden="true" /> Back to Battle
+                  <ChevronLeft size={16} aria-hidden="true" /> {lang === 'es' ? 'Volver a Batalla' : 'Back to Battle'}
                 </button>
               )}
               <button
@@ -1260,7 +1264,7 @@ export const CampaignView: React.FC<CampaignViewProps> = ({
                 disabled={aftermathStep <= 1}
                 onClick={() => setAftermathStep((s) => Math.max(1, s - 1))}
               >
-                <ChevronLeft size={16} aria-hidden="true" /> Prev
+                <ChevronLeft size={16} aria-hidden="true" /> {lang === 'es' ? 'Ant.' : 'Prev'}
               </button>
               <button
                 type="button"
@@ -1268,21 +1272,32 @@ export const CampaignView: React.FC<CampaignViewProps> = ({
                 disabled={aftermathStep >= 7}
                 onClick={() => setAftermathStep((s) => Math.min(7, s + 1))}
               >
-                Next <ChevronRight size={16} aria-hidden="true" />
+                {lang === 'es' ? 'Sig.' : 'Next'} <ChevronRight size={16} aria-hidden="true" />
               </button>
             </div>
           </div>
 
-          <div className="subtab-list" role="tablist" aria-label="Aftermath steps">
-            {[
-              '1. Holdings',
-              '2. Injuries',
-              '3. XP',
-              '4. Explore',
-              '5. Income',
-              '6. Downtime',
-              '7. Finish',
-            ].map((lbl, idx) => (
+          <div className="subtab-list" role="tablist" aria-label={lang === 'es' ? 'Pasos de la secuencia posterior' : 'Aftermath steps'}>
+            {(lang === 'es'
+              ? [
+                  '1. Posesiones',
+                  '2. Heridas',
+                  '3. EXP',
+                  '4. Explorar',
+                  '5. Ingresos',
+                  '6. Inactividad',
+                  '7. Finalizar',
+                ]
+              : [
+                  '1. Holdings',
+                  '2. Injuries',
+                  '3. XP',
+                  '4. Explore',
+                  '5. Income',
+                  '6. Downtime',
+                  '7. Finish',
+                ]
+            ).map((lbl, idx) => (
               <button
                 key={lbl}
                 type="button"
@@ -1298,19 +1313,19 @@ export const CampaignView: React.FC<CampaignViewProps> = ({
 
           {aftermathStep === 1 && (
             <div className="stack">
-              <h3>Step 1: Seize Holdings & Upgrade Stronghold</h3>
+              <h3>{lang === 'es' ? 'Paso 1: Obtener Posesiones y Mejorar Bastión' : 'Step 1: Seize Holdings & Upgrade Stronghold'}</h3>
               <div className="field-group">
                 <label className="field-label" htmlFor="af-res">
-                  Battle Outcome
+                  {t('battleOutcomeLabel')}
                 </label>
                 <select
                   id="af-res"
                   value={afResult}
                   onChange={(e) => setAfResult(e.target.value as 'win' | 'loss' | 'draw')}
                 >
-                  <option value="win">Victory (Winner rolls Prize Holding)</option>
-                  <option value="loss">Defeat</option>
-                  <option value="draw">Draw</option>
+                  <option value="win">{lang === 'es' ? 'Victoria (El ganador tira por Posesión de premio)' : 'Victory (Winner rolls Prize Holding)'}</option>
+                  <option value="loss">{t('lossOutcome')}</option>
+                  <option value="draw">{t('drawOutcome')}</option>
                 </select>
               </div>
               <div className="row-wrap">
@@ -1623,20 +1638,30 @@ export const CampaignView: React.FC<CampaignViewProps> = ({
                   onClick={awardAllExperience}
                 >
                   <Sparkles size={16} aria-hidden="true" />{' '}
-                  {curAf.xpAwarded ? 'XP Applied ✓' : 'Apply XP to Warband'}
+                  {curAf.xpAwarded
+                    ? lang === 'es'
+                      ? 'EXP Aplicada ✓'
+                      : 'XP Applied ✓'
+                    : lang === 'es'
+                    ? 'Aplicar EXP a la Banda'
+                    : 'Apply XP to Warband'}
                 </button>
                 {curAf.xpAwarded && (
                   <button type="button" className="btn btn-ghost" onClick={undoAwardExperience}>
-                    Undo XP
+                    {lang === 'es' ? 'Deshacer EXP' : 'Undo XP'}
                   </button>
                 )}
               </div>
               <div className="card-elevated small">
-                <strong>Advancement Roll (d6 per Rank gained — roll in Fighter Editor):</strong>
+                <strong>
+                  {lang === 'es'
+                    ? 'Tirada de Avance (d6 por Rango subido — tirar en el Editor de Guerrero):'
+                    : 'Advancement Roll (d6 per Rank gained — roll in Fighter Editor):'}
+                </strong>
                 <ul style={{ margin: 0, paddingInlineStart: '1.2rem' }}>
                   {ADVANCEMENT_TABLE.map((a) => (
                     <li key={a.roll}>
-                      <strong>{a.roll} — {a.name}:</strong> {a.description}
+                      <strong>{a.roll} — {loc(a.name)}:</strong> {a.description}
                     </li>
                   ))}
                 </ul>
@@ -1651,9 +1676,11 @@ export const CampaignView: React.FC<CampaignViewProps> = ({
 
           {aftermathStep === 4 && (
             <div className="stack">
-              <h3>Step 4: Explore the City (Optional)</h3>
+              <h3>{lang === 'es' ? 'Paso 4: Explorar la Ciudad (Opcional)' : 'Step 4: Explore the City (Optional)'}</h3>
               <p className="small muted">
-                Assemble Scouting Party: 1 Leader/Champion, 1–3 Henchmen, 0–1 Beast.
+                {lang === 'es'
+                  ? 'Reúne una partida de exploración: 1 Líder/Campeón, 1–3 Secuaces, 0–1 Bestia.'
+                  : 'Assemble Scouting Party: 1 Leader/Champion, 1–3 Henchmen, 0–1 Beast.'}
               </p>
               <div className="row-wrap">
                 {warband.fighters.map((f) => {
@@ -1735,10 +1762,10 @@ export const CampaignView: React.FC<CampaignViewProps> = ({
 
           {aftermathStep === 5 && (
             <div className="stack">
-              <h3>Step 5: Collect Income</h3>
+              <h3>{lang === 'es' ? 'Paso 5: Recaudar Ingresos' : 'Step 5: Collect Income'}</h3>
               <div className="field-group">
                 <label className="field-label" htmlFor="af-treas">
-                  Claimed Treasures from Battle
+                  {lang === 'es' ? 'Tesoros obtenidos en la batalla' : 'Claimed Treasures from Battle'}
                 </label>
                 <input
                   id="af-treas"
@@ -1756,16 +1783,24 @@ export const CampaignView: React.FC<CampaignViewProps> = ({
                   onClick={collectAllIncome}
                 >
                   <Coins size={16} aria-hidden="true" />{' '}
-                  {incomeDone ? 'Income Collected ✓' : 'Auto-Roll Stronghold + Holdings + Treasures'}
+                  {incomeDone
+                    ? lang === 'es'
+                      ? 'Ingresos Recaudados ✓'
+                      : 'Income Collected ✓'
+                    : lang === 'es'
+                    ? 'Tirar Bastión + Posesiones + Tesoros'
+                    : 'Auto-Roll Stronghold + Holdings + Treasures'}
                 </button>
                 {incomeDone && (
                   <button type="button" className="btn btn-ghost" onClick={undoIncomeCollection}>
-                    Undo Income
+                    {lang === 'es' ? 'Deshacer Ingresos' : 'Undo Income'}
                   </button>
                 )}
               </div>
               <div className="card-elevated">
-                <div className="field-label">Or enter silver rolled with physical dice:</div>
+                <div className="field-label">
+                  {lang === 'es' ? 'O introduce la plata tirada con dados físicos:' : 'Or enter silver rolled with physical dice:'}
+                </div>
                 <div className="row-wrap" style={{ marginTop: '0.35rem' }}>
                   <input
                     type="number"
@@ -1814,30 +1849,41 @@ export const CampaignView: React.FC<CampaignViewProps> = ({
 
           {aftermathStep === 6 && (
             <div className="stack">
-              <h3>Step 6: Downtime</h3>
+              <h3>{lang === 'es' ? 'Paso 6: Inactividad' : 'Step 6: Downtime'}</h3>
               <div className="row-wrap">
                 <button type="button" className="btn" onClick={recuperateAllInjuries}>
-                  <HeartPulse size={16} aria-hidden="true" /> Recuperate Temporary Injuries (5-6)
+                  <HeartPulse size={16} aria-hidden="true" />{' '}
+                  {lang === 'es' ? 'Recuperar Heridas Temporales (5-6)' : 'Recuperate Temporary Injuries (5-6)'}
                 </button>
                 <button type="button" className="btn" onClick={onGoToRoster}>
-                  Go to Warband (Recruit / Buy / Sell / Level Up)
+                  {lang === 'es' ? 'Ir a la Banda (Reclutar / Comprar / Vender / Subir de Nivel)' : 'Go to Warband (Recruit / Buy / Sell / Level Up)'}
                 </button>
               </div>
 
               <div className="card-elevated">
                 <div className="row-between">
-                  <strong>Leech Fighters (Jars: {warband.jarsOfLeeches})</strong>
-                  <span className="small muted">4+ removes 1 Black Rot</span>
+                  <strong>
+                    {lang === 'es'
+                      ? `Aplicar Sanguijuelas (Frascos: ${warband.jarsOfLeeches})`
+                      : `Leech Fighters (Jars: ${warband.jarsOfLeeches})`}
+                  </strong>
+                  <span className="small muted">
+                    {lang === 'es' ? '4+ elimina 1 Putrefacción Negra' : '4+ removes 1 Black Rot'}
+                  </span>
                 </div>
                 {warband.fighters.filter((f) => f.blackRot > 0).length === 0 ? (
-                  <p className="small muted">No fighters currently have Black Rot.</p>
+                  <p className="small muted">
+                    {lang === 'es'
+                      ? 'Ningún guerrero tiene Putrefacción Negra actualmente.'
+                      : 'No fighters currently have Black Rot.'}
+                  </p>
                 ) : (
                   warband.fighters
                     .filter((f) => f.blackRot > 0)
                     .map((f) => (
                       <div key={f.instanceId} className="row-between small">
                         <span>
-                          {f.customName} (Black Rot {f.blackRot}/4)
+                          {f.customName} ({lang === 'es' ? 'Putrefacción Negra' : 'Black Rot'} {f.blackRot}/4)
                         </span>
                         <button
                           type="button"
@@ -1845,7 +1891,7 @@ export const CampaignView: React.FC<CampaignViewProps> = ({
                           disabled={warband.jarsOfLeeches <= 0}
                           onClick={() => leechFighter(f.instanceId)}
                         >
-                          Use 1 Jar (4+)
+                          {lang === 'es' ? 'Usar 1 Frasco (4+)' : 'Use 1 Jar (4+)'}
                         </button>
                       </div>
                     ))
@@ -1862,25 +1908,26 @@ export const CampaignView: React.FC<CampaignViewProps> = ({
 
           {aftermathStep === 7 && (
             <div className="stack">
-              <h3>Step 7: Update Warband Roster & Rating</h3>
+              <h3>{lang === 'es' ? 'Paso 7: Actualizar Lista y Valoración de Banda' : 'Step 7: Update Warband Roster & Rating'}</h3>
               <div className="kpi-grid">
                 <div className="kpi-box">
-                  <div className="kpi-label">New Warband Rating</div>
+                  <div className="kpi-label">{lang === 'es' ? 'Nueva Valoración de Banda' : 'New Warband Rating'}</div>
                   <div className="kpi-value">{calculateWarbandRating(warband)}</div>
                 </div>
                 <div className="kpi-box">
-                  <div className="kpi-label">Silver in Stash</div>
+                  <div className="kpi-label">{t('silverStash')}</div>
                   <div className="kpi-value" style={{ color: 'var(--gold)' }}>
-                    {warband.silver}s
+                    {warband.silver}{lang === 'es' ? 'p' : 's'}
                   </div>
                 </div>
                 <div className="kpi-box">
-                  <div className="kpi-label">Total Battles</div>
+                  <div className="kpi-label">{t('battlesCount')}</div>
                   <div className="kpi-value">{warband.battlesFought + 1}</div>
                 </div>
               </div>
               <button type="button" className="btn btn-primary" onClick={commitAftermath}>
-                <Check size={16} aria-hidden="true" /> Save Battle & Complete Aftermath
+                <Check size={16} aria-hidden="true" />{' '}
+                {lang === 'es' ? 'Guardar Batalla y Completar Secuencia' : 'Save Battle & Complete Aftermath'}
               </button>
             </div>
           )}

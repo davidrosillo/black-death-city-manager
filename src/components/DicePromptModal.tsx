@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { Check, Dices } from 'lucide-react';
 import { ModalDialog } from './ModalDialog';
 import { rollD3, rollD6 } from '../utils/rulesEngine';
+import { useI18n } from '../i18n';
 
 export interface DicePromptRequest {
   title: string;
@@ -29,6 +30,7 @@ function getInitialValues(req: DicePromptRequest): number[] {
 }
 
 export const DicePromptModal: React.FC<DicePromptModalProps> = ({ request, onClose }) => {
+  const { lang, t } = useI18n();
   const [values, setValues] = useState<number[]>([1]);
 
   useEffect(() => {
@@ -69,14 +71,14 @@ export const DicePromptModal: React.FC<DicePromptModalProps> = ({ request, onClo
       footer={
         <div className="row-between" style={{ width: '100%' }}>
           <button type="button" className="btn" onClick={rollInApp}>
-            <Dices size={15} aria-hidden="true" /> Roll in App
+            <Dices size={15} aria-hidden="true" /> {lang === 'es' ? 'Tirar en la App' : 'Roll in App'}
           </button>
           <div className="row-wrap">
             <button type="button" className="btn" onClick={onClose}>
-              Cancel
+              {t('cancel')}
             </button>
             <button type="button" className="btn btn-primary" onClick={handleConfirm}>
-              <Check size={15} aria-hidden="true" /> Apply Result
+              <Check size={15} aria-hidden="true" /> {lang === 'es' ? 'Aplicar resultado' : 'Apply Result'}
             </button>
           </div>
         </div>
@@ -86,15 +88,18 @@ export const DicePromptModal: React.FC<DicePromptModalProps> = ({ request, onClo
         {request.subtitle && <p className="small muted">{request.subtitle}</p>}
         {request.exprLabel && (
           <div className="small">
-            <strong>Roll:</strong> <code>{request.exprLabel}</code> — tap your physical dice results below or press{' '}
-            <strong>Roll in App</strong>.
+            <strong>{t('roll')}:</strong> <code>{request.exprLabel}</code> —{' '}
+            {lang === 'es'
+              ? 'introduce los resultados de tus dados físicos abajo o pulsa'
+              : 'tap your physical dice results below or press'}{' '}
+            <strong>{lang === 'es' ? 'Tirar en la App' : 'Roll in App'}</strong>.
           </div>
         )}
 
         {request.mode === 'd66' ? (
           <div className="stack">
             <div className="field-group">
-              <span className="field-label">Tens Die (1–6)</span>
+              <span className="field-label">{lang === 'es' ? 'Dado de decenas (1–6)' : 'Tens Die (1–6)'}</span>
               <div className="row-wrap">
                 {[1, 2, 3, 4, 5, 6].map((n) => (
                   <button
@@ -111,7 +116,7 @@ export const DicePromptModal: React.FC<DicePromptModalProps> = ({ request, onClo
               </div>
             </div>
             <div className="field-group">
-              <span className="field-label">Units Die (1–6)</span>
+              <span className="field-label">{lang === 'es' ? 'Dado de unidades (1–6)' : 'Units Die (1–6)'}</span>
               <div className="row-wrap">
                 {[1, 2, 3, 4, 5, 6].map((n) => (
                   <button
@@ -136,7 +141,9 @@ export const DicePromptModal: React.FC<DicePromptModalProps> = ({ request, onClo
             {values.map((val, idx) => (
               <div key={idx} className="field-group">
                 <span className="field-label">
-                  {values.length > 1 ? `Die ${idx + 1} (d${sides})` : `Die Result (d${sides})`}
+                  {values.length > 1
+                    ? `${lang === 'es' ? 'Dado' : 'Die'} ${idx + 1} (d${sides})`
+                    : `${lang === 'es' ? 'Resultado' : 'Die Result'} (d${sides})`}
                 </span>
                 <div className="row-wrap">
                   {faces.map((n) => (
@@ -161,7 +168,7 @@ export const DicePromptModal: React.FC<DicePromptModalProps> = ({ request, onClo
 
         {preview && (
           <div className="card-elevated small" role="status" aria-live="polite">
-            <strong>Outcome:</strong> {preview}
+            <strong>{lang === 'es' ? 'Resultado:' : 'Outcome:'}</strong> {preview}
           </div>
         )}
       </div>

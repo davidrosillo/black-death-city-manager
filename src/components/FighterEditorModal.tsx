@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { ArrowDownToLine, Dices, Plus, Shield, Sparkles, Swords, Trash2 } from 'lucide-react';
 import { ModalDialog } from './ModalDialog';
+import { useI18n } from '../i18n';
 import type { InspectedRule } from './RuleInspectorModal';
 import { ARMOURS, ITEMS, MELEE_WEAPONS, RANGED_WEAPONS, WEAPON_TRAITS } from '../data/wargear';
 import { SPELL_LORES } from '../data/spellsAndSkills';
@@ -39,6 +40,7 @@ export const FighterEditorModal: React.FC<FighterEditorModalProps> = ({
   onUpdateWarband,
   onInspectRule,
 }) => {
+  const { lang, t, loc } = useI18n();
   const [section, setSection] = useState<'gear' | 'skills' | 'advances'>(initialSection);
   const [lastAdvanceRoll, setLastAdvanceRoll] = useState<{ roll: number; title: string; desc: string } | null>(null);
 
@@ -291,14 +293,14 @@ export const FighterEditorModal: React.FC<FighterEditorModalProps> = ({
     <ModalDialog
       open={open}
       onClose={onClose}
-      title={`${fighter.customName || tpl.name} (${tpl.name})`}
+      title={`${fighter.customName || loc(tpl.name)} (${loc(tpl.name)})`}
       footer={
         <div className="row-between" style={{ width: '100%' }}>
           <span className="badge badge-gold">
-            Total Cost: {getFighterTotalCost(fighter, warband)}s | Stash: {warband.silver}s
+            {lang === 'es' ? 'Coste total:' : 'Total Cost:'} {getFighterTotalCost(fighter, warband)}{lang === 'es' ? 'p' : 's'} | {lang === 'es' ? 'Alijo:' : 'Stash:'} {warband.silver}{lang === 'es' ? 'p' : 's'}
           </span>
           <button type="button" className="btn btn-primary" onClick={onClose}>
-            Done
+            {t('done')}
           </button>
         </div>
       }
@@ -307,7 +309,7 @@ export const FighterEditorModal: React.FC<FighterEditorModalProps> = ({
         {/* Name & Keywords */}
         <div className="field-group">
           <label className="field-label" htmlFor="ftr-name-input">
-            Fighter Name
+            {t('fighterNameLabel')}
           </label>
           <div className="row-wrap" style={{ flexWrap: 'nowrap' }}>
             <input
@@ -435,7 +437,7 @@ export const FighterEditorModal: React.FC<FighterEditorModalProps> = ({
         )}
 
         {/* Section Tabs */}
-        <div className="subtab-list" role="tablist" aria-label="Fighter sections">
+        <div className="subtab-list" role="tablist" aria-label={lang === 'es' ? 'Secciones del guerrero' : 'Fighter sections'}>
           <button
             type="button"
             role="tab"
@@ -443,8 +445,8 @@ export const FighterEditorModal: React.FC<FighterEditorModalProps> = ({
             aria-selected={section === 'gear'}
             onClick={() => setSection('gear')}
           >
-            Wargear ({meleeSlotsUsed}/2 Melee, {fighter.rangedId ? 1 : 0}/1 Rng,{' '}
-            {nonHeldItemsCount}/2 It)
+            {t('wargearTab')} ({meleeSlotsUsed}/2 {lang === 'es' ? 'CaC' : 'Melee'}, {fighter.rangedId ? 1 : 0}/1 {lang === 'es' ? 'Dist.' : 'Rng'},{' '}
+            {nonHeldItemsCount}/2 {lang === 'es' ? 'Obj.' : 'It'})
           </button>
           <button
             type="button"
@@ -453,7 +455,7 @@ export const FighterEditorModal: React.FC<FighterEditorModalProps> = ({
             aria-selected={section === 'skills'}
             onClick={() => setSection('skills')}
           >
-            Skills & Spells
+            {t('skillsSpellsTab')}
           </button>
           <button
             type="button"
@@ -462,8 +464,9 @@ export const FighterEditorModal: React.FC<FighterEditorModalProps> = ({
             aria-selected={section === 'advances'}
             onClick={() => setSection('advances')}
           >
-            XP, Advances{(fighter.pendingAdvances ?? 0) > 0 ? ` (${fighter.pendingAdvances})` : ''} &
-            Injuries
+            {lang === 'es'
+              ? `EXP, Avances${(fighter.pendingAdvances ?? 0) > 0 ? ` (${fighter.pendingAdvances})` : ''} y Heridas`
+              : `XP, Advances${(fighter.pendingAdvances ?? 0) > 0 ? ` (${fighter.pendingAdvances})` : ''} & Injuries`}
           </button>
         </div>
 
@@ -472,10 +475,14 @@ export const FighterEditorModal: React.FC<FighterEditorModalProps> = ({
             {/* Equipped Wargear */}
             <div className="card-elevated">
               <div className="row-between">
-                <h3>Equipped Wargear</h3>
+                <h3>{lang === 'es' ? 'Equipo equipado' : 'Equipped Wargear'}</h3>
                 <span className="small muted">
                   {isPreCampaign
-                    ? 'Pre-campaign: sell refunds 100%'
+                    ? lang === 'es'
+                      ? 'Precampaña: vender devuelve 100%'
+                      : 'Pre-campaign: sell refunds 100%'
+                    : lang === 'es'
+                    ? 'Campaña: vender devuelve 50% (redondeado arriba)'
                     : 'Campaign: sell refunds 50% (rounded up)'}
                 </span>
               </div>
@@ -959,13 +966,13 @@ export const FighterEditorModal: React.FC<FighterEditorModalProps> = ({
             {(fighter.pendingAdvances ?? 0) > 0 && (
               <div className="card-elevated card-warning">
                 <div className="row-between">
-                  <h3>★ Pending Advancement Rolls: {fighter.pendingAdvances}</h3>
+                  <h3>★ {lang === 'es' ? 'Tiradas de avance pendientes:' : 'Pending Advancement Rolls:'} {fighter.pendingAdvances}</h3>
                   <button type="button" className="btn btn-sm btn-gold" onClick={() => rollAdvancement()}>
-                    <Dices size={14} aria-hidden="true" /> Roll d6 in App
+                    <Dices size={14} aria-hidden="true" /> {lang === 'es' ? 'Tirar d6 en la App' : 'Roll d6 in App'}
                   </button>
                 </div>
                 <div className="field-group">
-                  <span className="field-label">Or enter your physical d6 roll:</span>
+                  <span className="field-label">{lang === 'es' ? 'O introduce tu tirada de d6 físico:' : 'Or enter your physical d6 roll:'}</span>
                   <div className="row-wrap">
                     {[1, 2, 3, 4, 5, 6].map((die) => (
                       <button
@@ -990,22 +997,22 @@ export const FighterEditorModal: React.FC<FighterEditorModalProps> = ({
                 )}
                 <div className="row-wrap">
                   <button type="button" className="btn btn-sm" onClick={() => applyStatAdvance('initiative')}>
-                    +1 Initiative
+                    +1 {lang === 'es' ? 'Iniciativa' : 'Initiative'}
                   </button>
                   <button type="button" className="btn btn-sm" onClick={() => applyStatAdvance('willpower')}>
-                    +1 Willpower
+                    +1 {lang === 'es' ? 'Voluntad' : 'Willpower'}
                   </button>
                   <button type="button" className="btn btn-sm" onClick={() => applyStatAdvance('move')}>
-                    +1" Move
+                    +1" {lang === 'es' ? 'Mov.' : 'Move'}
                   </button>
                   <button type="button" className="btn btn-sm" onClick={() => applyStatAdvance('life')}>
-                    +1 Life
+                    +1 {lang === 'es' ? 'Vida' : 'Life'}
                   </button>
                   <button type="button" className="btn btn-sm" onClick={() => applyStatAdvance('blade')}>
-                    +1 Blade
+                    +1 {lang === 'es' ? 'Filo' : 'Blade'}
                   </button>
                   <button type="button" className="btn btn-sm" onClick={() => applyStatAdvance('bow')}>
-                    +1 Bow
+                    +1 {lang === 'es' ? 'Arco' : 'Bow'}
                   </button>
                   <button
                     type="button"
@@ -1018,18 +1025,18 @@ export const FighterEditorModal: React.FC<FighterEditorModalProps> = ({
                       setSection('skills');
                     }}
                   >
-                    Fated: Pick Skill / Spell
+                    {lang === 'es' ? 'Predestinado: Elegir Habilidad / Hechizo' : 'Fated: Pick Skill / Spell'}
                   </button>
                 </div>
               </div>
             )}
 
             <div className="card">
-              <h3>Experience & Black Rot</h3>
+              <h3>{lang === 'es' ? 'Experiencia y Putrefacción Negra' : 'Experience & Black Rot'}</h3>
               <div className="kpi-grid">
                 <div className="field-group">
                   <label className="field-label" htmlFor="exp-input">
-                    Experience (Rank {rank})
+                    {lang === 'es' ? `Experiencia (Rango ${rank})` : `Experience (Rank ${rank})`}
                   </label>
                   <input
                     id="exp-input"

@@ -66,7 +66,7 @@ export const RosterView: React.FC<RosterViewProps> = ({
   onOpenImport,
   onInspectRule,
 }) => {
-  const { t } = useI18n();
+  const { lang, t, loc, locTrait } = useI18n();
   const [editingFighterId, setEditingFighterId] = useState<string | null>(null);
   const [editorInitialSection, setEditorInitialSection] = useState<'gear' | 'skills' | 'advances'>('gear');
   const [showAddFighter, setShowAddFighter] = useState(false);
@@ -311,10 +311,10 @@ export const RosterView: React.FC<RosterViewProps> = ({
         </div>
 
         <div className="badge-row">
-          <span className="badge badge-accent">{factionInfo?.name}</span>
-          <span className="badge">{originInfo?.name}</span>
+          <span className="badge badge-accent">{factionInfo ? loc(factionInfo.name) : ''}</span>
+          <span className="badge">{originInfo ? loc(originInfo.name) : ''}</span>
           <span className="badge">
-            {strongholdInfo?.name} (Lv. {shLevel.level})
+            {strongholdInfo ? loc(strongholdInfo.name) : ''} ({lang === 'es' ? 'Niv.' : 'Lv.'} {shLevel.level})
           </span>
         </div>
 
@@ -334,7 +334,7 @@ export const RosterView: React.FC<RosterViewProps> = ({
               </button>
             </div>
             <div className="kpi-value" style={{ color: 'var(--gold)' }}>
-              {activeWarband.silver}s
+              {activeWarband.silver}{lang === 'es' ? 'p' : 's'}
             </div>
           </div>
           <div className="kpi-box">
@@ -353,11 +353,11 @@ export const RosterView: React.FC<RosterViewProps> = ({
 
         <div className="row-between">
           <div className="badge-row">
-            <span className="badge">Leader {roleCounts.Leader}/1</span>
-            <span className="badge">Champ {roleCounts.Champion}/0-3</span>
-            <span className="badge">Hench {roleCounts.Henchman}/5+</span>
-            <span className="badge">Brute {roleCounts.Brute}/0-2</span>
-            <span className="badge">Beast {roleCounts.Beast}/0-3</span>
+            <span className="badge">{loc('Leader')} {roleCounts.Leader}/1</span>
+            <span className="badge">{lang === 'es' ? 'Camp.' : 'Champ'} {roleCounts.Champion}/0-3</span>
+            <span className="badge">{lang === 'es' ? 'Secuaz' : 'Hench'} {roleCounts.Henchman}/5+</span>
+            <span className="badge">{loc('Brute')} {roleCounts.Brute}/0-2</span>
+            <span className="badge">{loc('Beast')} {roleCounts.Beast}/0-3</span>
           </div>
           <button type="button" className="btn btn-sm" onClick={() => setShowStashModal(true)}>
             <Coins size={15} aria-hidden="true" />{' '}
@@ -437,12 +437,12 @@ export const RosterView: React.FC<RosterViewProps> = ({
                             <Crown size={16} color="var(--gold)" aria-hidden="true" />
                           )}
                           <h3 style={{ fontSize: '1.02rem' }}>
-                            {fighter.customName || tpl.name}
+                            {fighter.customName || loc(tpl.name)}
                           </h3>
-                          <span className="small muted">({tpl.name})</span>
+                          <span className="small muted">({loc(tpl.name)})</span>
                         </div>
                         <div className="badge-row" style={{ marginTop: '0.25rem' }}>
-                          <span className="badge badge-gold">{totalCost}s</span>
+                          <span className="badge badge-gold">{totalCost}{lang === 'es' ? 'p' : 's'}</span>
                           <span className="badge">
                             {t('rankLabel', { rank, xp: fighter.experience })}
                           </span>
@@ -461,7 +461,7 @@ export const RosterView: React.FC<RosterViewProps> = ({
                           )}
                           {fighter.blackRot > 0 && (
                             <span className="badge badge-plague">
-                              <Skull size={12} aria-hidden="true" /> Rot {fighter.blackRot}/4
+                              <Skull size={12} aria-hidden="true" /> {lang === 'es' ? 'Putref.' : 'Rot'} {fighter.blackRot}/4
                             </span>
                           )}
                           {fighter.injuries.map((inj) => (
@@ -469,7 +469,7 @@ export const RosterView: React.FC<RosterViewProps> = ({
                               key={inj.instanceId}
                               className={`badge ${inj.permanent ? 'badge-danger' : 'badge-warning'}`}
                             >
-                              {inj.name}
+                              {loc(inj.name)}
                             </span>
                           ))}
                         </div>
@@ -498,43 +498,43 @@ export const RosterView: React.FC<RosterViewProps> = ({
 
                     <div className="stat-grid-7">
                       <div className="stat-cell">
-                        <span className="stat-label">Mv</span>
+                        <span className="stat-label">{t('statMv')}</span>
                         <span className="stat-val">{stats.move}</span>
                       </div>
                       <div className="stat-cell">
-                        <span className="stat-label">Bl</span>
+                        <span className="stat-label">{t('statBl')}</span>
                         <span className="stat-val">{stats.blade ? `${stats.blade}+` : '-'}</span>
                       </div>
                       <div className="stat-cell">
-                        <span className="stat-label">Bw</span>
+                        <span className="stat-label">{t('statBw')}</span>
                         <span className="stat-val">{stats.bow ? `${stats.bow}+` : '-'}</span>
                       </div>
                       <div className="stat-cell">
-                        <span className="stat-label">Ar</span>
+                        <span className="stat-label">{t('statAr')}</span>
                         <span className="stat-val">{stats.armour ? `${stats.armour}+` : '-'}</span>
                       </div>
                       <div className="stat-cell">
-                        <span className="stat-label">In</span>
+                        <span className="stat-label">{t('statIn')}</span>
                         <span className="stat-val">{stats.initiative}</span>
                       </div>
                       <div className="stat-cell">
-                        <span className="stat-label">Wl</span>
+                        <span className="stat-label">{t('statWp')}</span>
                         <span className="stat-val">{stats.willpower}</span>
                       </div>
                       <div className="stat-cell">
-                        <span className="stat-label">Lf</span>
+                        <span className="stat-label">{t('statLf')}</span>
                         <span className="stat-val">{stats.life}</span>
                       </div>
                     </div>
 
                     <div className="small">
-                      <strong>{t('weaponsLabel')}:</strong> {melees.map((w) => w.name).join(', ')}
-                      {ranged ? ` · ${ranged.name} (${ranged.range})` : ''}
+                      <strong>{t('weaponsLabel')}:</strong> {melees.map((w) => loc(w.name)).join(', ')}
+                      {ranged ? ` · ${loc(ranged.name)} (${ranged.range})` : ''}
                       {fighter.armourId && ARMOURS[fighter.armourId]
-                        ? ` · ${ARMOURS[fighter.armourId].name}`
+                        ? ` · ${loc(ARMOURS[fighter.armourId].name)}`
                         : ''}
                       {fighter.itemIds.length > 0
-                        ? ` · ${fighter.itemIds.map((id) => ITEMS[id]?.name ?? id).join(', ')}`
+                        ? ` · ${fighter.itemIds.map((id) => loc(ITEMS[id]?.name ?? id)).join(', ')}`
                         : ''}
                     </div>
 
@@ -551,13 +551,13 @@ export const RosterView: React.FC<RosterViewProps> = ({
                             className="rule-chip-btn"
                             onClick={() =>
                               onInspectRule({
-                                title: tr,
-                                subtitle: `Weapon Trait (${WEAPON_TRAITS[tr].reminder})`,
+                                title: locTrait(tr),
+                                subtitle: `${lang === 'es' ? 'Rasgo de arma' : 'Weapon Trait'} (${WEAPON_TRAITS[tr].reminder})`,
                                 body: WEAPON_TRAITS[tr].fullRule,
                               })
                             }
                           >
-                            {tr}
+                            {locTrait(tr)}
                           </button>
                         ))}
                         {fighter.skillIds.map((skId) => {
@@ -570,14 +570,14 @@ export const RosterView: React.FC<RosterViewProps> = ({
                               className="rule-chip-btn"
                               onClick={() =>
                                 onInspectRule({
-                                  title: sk.name,
-                                  subtitle: `Skill — ${sk.tableName}`,
+                                  title: loc(sk.name),
+                                  subtitle: `${lang === 'es' ? 'Habilidad' : 'Skill'} — ${loc(sk.tableName)}`,
                                   body: sk.description,
-                                  extra: `Eligibility: ${sk.eligibilityText}`,
+                                  extra: `${lang === 'es' ? 'Elegibilidad:' : 'Eligibility:'} ${sk.eligibilityText}`,
                                 })
                               }
                             >
-                              ★ {sk.name}
+                              ★ {loc(sk.name)}
                             </button>
                           );
                         })}
@@ -591,14 +591,14 @@ export const RosterView: React.FC<RosterViewProps> = ({
                               className="rule-chip-btn"
                               onClick={() =>
                                 onInspectRule({
-                                  title: sp.name,
-                                  subtitle: `${sp.keyword} — CV ${sp.castingValue}+ / Crit ${sp.criticalCastValue}+`,
+                                  title: loc(sp.name),
+                                  subtitle: `${loc(sp.keyword)} — ${lang === 'es' ? 'VD' : 'CV'} ${sp.castingValue}+ / ${lang === 'es' ? 'Crít.' : 'Crit'} ${sp.criticalCastValue}+`,
                                   body: sp.description,
-                                  extra: `Critical Cast: ${sp.criticalDescription}`,
+                                  extra: `${lang === 'es' ? 'Lanzamiento crítico:' : 'Critical Cast:'} ${sp.criticalDescription}`,
                                 })
                               }
                             >
-                              ✦ {sp.name}
+                              ✦ {loc(sp.name)}
                             </button>
                           );
                         })}
@@ -609,13 +609,13 @@ export const RosterView: React.FC<RosterViewProps> = ({
                             className="rule-chip-btn"
                             onClick={() =>
                               onInspectRule({
-                                title: sr.name,
-                                subtitle: `${tpl.name} Special Rule`,
+                                title: loc(sr.name),
+                                subtitle: `${loc(tpl.name)} — ${t('specialRules')}`,
                                 body: sr.description,
                               })
                             }
                           >
-                            {sr.name}
+                            {loc(sr.name)}
                           </button>
                         ))}
                       </div>
@@ -643,10 +643,10 @@ export const RosterView: React.FC<RosterViewProps> = ({
       <ModalDialog
         open={showAddFighter}
         onClose={() => setShowAddFighter(false)}
-        title={`Recruit Fighter — ${activeWarband.silver}s available`}
+        title={lang === 'es' ? `Reclutar Guerrero — ${activeWarband.silver}p disponibles` : `Recruit Fighter — ${activeWarband.silver}s available`}
         footer={
           <button type="button" className="btn" onClick={() => setShowAddFighter(false)}>
-            Cancel
+            {t('cancel')}
           </button>
         }
       >
@@ -658,7 +658,9 @@ export const RosterView: React.FC<RosterViewProps> = ({
               onChange={(e) => setFreeRecruitMode(e.target.checked)}
             />
             <span className="small">
-              Free recruitment (0s — from Stronghold, Exploration, or Event rule)
+              {lang === 'es'
+                ? 'Reclutamiento gratuito (0p — por Bastión, Exploración o Evento)'
+                : 'Free recruitment (0s — from Stronghold, Exploration, or Event rule)'}
             </span>
           </label>
           {ROLE_ORDER.map((role) => {
@@ -666,7 +668,7 @@ export const RosterView: React.FC<RosterViewProps> = ({
             if (list.length === 0) return null;
             return (
               <div key={role} className="stack">
-                <span className="field-label">{role}s</span>
+                <span className="field-label">{loc(role)}</span>
                 {list.map((tpl) => {
                   const currentCount = activeWarband.fighters.filter(
                     (f) => f.templateId === tpl.id
@@ -684,18 +686,18 @@ export const RosterView: React.FC<RosterViewProps> = ({
                     <div key={tpl.id} className="card-elevated">
                       <div className="row-between">
                         <div>
-                          <strong>{tpl.name}</strong>{' '}
-                          <span className="badge badge-gold">{cost}s</span>{' '}
+                          <strong>{loc(tpl.name)}</strong>{' '}
+                          <span className="badge badge-gold">{cost}{lang === 'es' ? 'p' : 's'}</span>{' '}
                           {effLim !== null && (
                             <span className="badge">
                               {currentCount}/0-{effLim}
                             </span>
                           )}
                           <div className="small muted">
-                            Mv {tpl.stats.move} · Bl {tpl.stats.blade ?? '-'} · Bw{' '}
-                            {tpl.stats.bow ?? '-'} · Ar {tpl.stats.armour ?? '-'} · In{' '}
-                            {tpl.stats.initiative} · Wl {tpl.stats.willpower} · Lf {tpl.stats.life}{' '}
-                            · XP {tpl.startingExperience}
+                            {t('statMv')} {tpl.stats.move} · {t('statBl')} {tpl.stats.blade ?? '-'} · {t('statBw')}{' '}
+                            {tpl.stats.bow ?? '-'} · {t('statAr')} {tpl.stats.armour ?? '-'} · {t('statIn')}{' '}
+                            {tpl.stats.initiative} · {t('statWp')} {tpl.stats.willpower} · {t('statLf')} {tpl.stats.life}{' '}
+                            · {lang === 'es' ? 'EXP' : 'XP'} {tpl.startingExperience}
                           </div>
                         </div>
                         <button
@@ -704,7 +706,7 @@ export const RosterView: React.FC<RosterViewProps> = ({
                           disabled={atLimit || !canAfford}
                           onClick={() => handleRecruitFighter(tpl.id)}
                         >
-                          <Plus size={14} aria-hidden="true" /> Recruit
+                          <Plus size={14} aria-hidden="true" /> {t('recruit')}
                         </button>
                       </div>
                     </div>
@@ -720,11 +722,11 @@ export const RosterView: React.FC<RosterViewProps> = ({
       <ModalDialog
         open={showNewWarbandModal}
         onClose={() => setShowNewWarbandModal(false)}
-        title="Create New Warband (1,000s)"
+        title={lang === 'es' ? 'Crear Nueva Banda (1.000p)' : 'Create New Warband (1,000s)'}
         footer={
           <>
             <button type="button" className="btn" onClick={() => setShowNewWarbandModal(false)}>
-              Cancel
+              {t('cancel')}
             </button>
             <button
               type="button"
@@ -735,7 +737,7 @@ export const RosterView: React.FC<RosterViewProps> = ({
                 setShowNewWarbandModal(false);
               }}
             >
-              Create Warband
+              {t('createWarbandBtn')}
             </button>
           </>
         }
@@ -743,13 +745,13 @@ export const RosterView: React.FC<RosterViewProps> = ({
         <div className="stack">
           <div className="field-group">
             <label className="field-label" htmlFor="new-wb-name">
-              Warband Name
+              {t('warbandName')}
             </label>
             <div className="row-wrap">
               <input
                 id="new-wb-name"
                 type="text"
-                placeholder="e.g. The Silver Crows"
+                placeholder={lang === 'es' ? 'Ej. Los Cuervos de Plata' : 'e.g. The Silver Crows'}
                 value={newName}
                 onChange={(e) => setNewName(e.target.value)}
                 style={{ flex: 1 }}
@@ -759,8 +761,8 @@ export const RosterView: React.FC<RosterViewProps> = ({
                 type="button"
                 className="btn"
                 onClick={() => setNewName(generateWarbandName(newFaction, newOrigin))}
-                title="Generate random warband name"
-                aria-label="Generate random warband name"
+                title={lang === 'es' ? 'Generar nombre aleatorio' : 'Generate random warband name'}
+                aria-label={lang === 'es' ? 'Generar nombre aleatorio' : 'Generate random warband name'}
               >
                 <Dices size={16} aria-hidden="true" />
               </button>
@@ -769,7 +771,7 @@ export const RosterView: React.FC<RosterViewProps> = ({
 
           <div className="field-group">
             <label className="field-label" htmlFor="new-wb-faction">
-              Faction
+              {t('factionLabel')}
             </label>
             <select
               id="new-wb-faction"
@@ -783,7 +785,7 @@ export const RosterView: React.FC<RosterViewProps> = ({
             >
               {FACTIONS.map((f) => (
                 <option key={f.id} value={f.id}>
-                  {f.name}
+                  {loc(f.name)}
                 </option>
               ))}
             </select>
@@ -791,7 +793,7 @@ export const RosterView: React.FC<RosterViewProps> = ({
 
           <div className="field-group">
             <label className="field-label" htmlFor="new-wb-origin">
-              Origin (sets initial Leader & Stronghold)
+              {lang === 'es' ? 'Origen (define Líder inicial y Bastión)' : 'Origin (sets initial Leader & Stronghold)'}
             </label>
             <select
               id="new-wb-origin"
@@ -800,7 +802,7 @@ export const RosterView: React.FC<RosterViewProps> = ({
             >
               {ORIGINS.filter((o) => o.factionId === newFaction).map((o) => (
                 <option key={o.id} value={o.id}>
-                  {o.name}
+                  {loc(o.name)}
                 </option>
               ))}
             </select>
@@ -812,14 +814,14 @@ export const RosterView: React.FC<RosterViewProps> = ({
               return (
                 <div className="card-elevated small">
                   <div>
-                    <strong>Required Leader:</strong> {req?.name} ({req?.cost}s)
+                    <strong>{lang === 'es' ? 'Líder obligatorio:' : 'Required Leader:'}</strong> {req ? loc(req.name) : ''} ({req?.cost}{lang === 'es' ? 'p' : 's'})
                   </div>
                   <div>
-                    <strong>Stronghold:</strong> {sh?.name}
+                    <strong>{t('strongholdLabel')}:</strong> {sh ? loc(sh.name) : ''}
                   </div>
                   {org.specialRuleText && (
                     <div>
-                      <strong>Special Rule:</strong> {org.specialRuleText}
+                      <strong>{lang === 'es' ? 'Regla especial:' : 'Special Rule:'}</strong> {org.specialRuleText}
                     </div>
                   )}
                 </div>
@@ -833,10 +835,10 @@ export const RosterView: React.FC<RosterViewProps> = ({
       <ModalDialog
         open={showStashModal}
         onClose={() => setShowStashModal(false)}
-        title="Warband Stash"
+        title={t('stashTitle')}
         footer={
           <button type="button" className="btn" onClick={() => setShowStashModal(false)}>
-            Close
+            {t('close')}
           </button>
         }
       >
@@ -844,7 +846,7 @@ export const RosterView: React.FC<RosterViewProps> = ({
           <div className="kpi-grid">
             <div className="field-group">
               <label className="field-label" htmlFor="stash-silver">
-                Silver in Stash
+                {t('silverStash')}
               </label>
               <input
                 id="stash-silver"

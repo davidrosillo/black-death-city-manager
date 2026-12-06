@@ -45,6 +45,7 @@ import {
 import { DicePromptModal, type DicePromptRequest } from './DicePromptModal';
 import { ModalDialog } from './ModalDialog';
 import type { InspectedRule } from './RuleInspectorModal';
+import { useI18n } from '../i18n';
 
 interface BattleViewProps {
   warband: Warband;
@@ -67,6 +68,20 @@ export const BattleView: React.FC<BattleViewProps> = ({
   onFinishBattleToAftermath,
   onInspectRule,
 }) => {
+  const { lang, t, loc } = useI18n();
+  const roundSteps = useMemo(
+    () =>
+      lang === 'es'
+        ? [
+            { id: 'priority' as RoundStep, label: '1. Prioridad' },
+            { id: 'start_of_round' as RoundStep, label: '2. Inicio' },
+            { id: 'activations' as RoundStep, label: '3. Activaciones' },
+            { id: 'end_of_round' as RoundStep, label: '4. Fin Ronda' },
+            { id: 'flee_test' as RoundStep, label: '5. Chequeo Huida' },
+          ]
+        : ROUND_STEPS,
+    [lang]
+  );
   const myRating = useMemo(() => calculateWarbandRating(warband), [warband]);
   const previousRivals = useMemo(() => {
     const map = new Map<string, number | undefined>();
@@ -289,20 +304,22 @@ export const BattleView: React.FC<BattleViewProps> = ({
       <div className="stack">
         <section className="card">
           <div className="row-between">
-            <h2>Prepare New Battle</h2>
-            <span className="badge badge-accent">Our WR: {myRating}</span>
+            <h2>{t('battleSetupTitle')}</h2>
+            <span className="badge badge-accent">{lang === 'es' ? 'Nuestra VB:' : 'Our WR:'} {myRating}</span>
           </div>
 
           {unavailableCount > 0 && (
             <div className="badge badge-warning">
-              {unavailableCount} fighter(s) must miss this battle due to recovery/slumber.
+              {lang === 'es'
+                ? `${unavailableCount} guerrero(s) deben perderse esta batalla por recuperación/letargo.`
+                : `${unavailableCount} fighter(s) must miss this battle due to recovery/slumber.`}
             </div>
           )}
 
           {previousRivals.length > 0 && (
             <div className="field-group">
               <label className="field-label" htmlFor="prev-rival-select">
-                Select Campaign Rival (or enter new below)
+                {lang === 'es' ? 'Seleccionar rival de campaña (o introducir uno nuevo)' : 'Select Campaign Rival (or enter new below)'}
               </label>
               <select
                 id="prev-rival-select"
@@ -312,11 +329,11 @@ export const BattleView: React.FC<BattleViewProps> = ({
                   setOpponentName(val);
                 }}
               >
-                <option value="">— New Rival Warband —</option>
+                <option value="">{lang === 'es' ? '— Nueva banda rival —' : '— New Rival Warband —'}</option>
                 {previousRivals.map((r) => (
                   <option key={r.name} value={r.name}>
                     {r.name}
-                    {r.rating !== undefined ? ` (Last WR: ${r.rating})` : ''}
+                    {r.rating !== undefined ? ` (${lang === 'es' ? 'Última VB:' : 'Last WR:'} ${r.rating})` : ''}
                   </option>
                 ))}
               </select>
@@ -326,7 +343,7 @@ export const BattleView: React.FC<BattleViewProps> = ({
           <div className="kpi-grid">
             <div className="field-group">
               <label className="field-label" htmlFor="opp-name">
-                Opponent
+                {lang === 'es' ? 'Rival' : 'Opponent'}
               </label>
               <input
                 id="opp-name"
@@ -337,7 +354,7 @@ export const BattleView: React.FC<BattleViewProps> = ({
             </div>
             <div className="field-group">
               <label className="field-label" htmlFor="opp-wr">
-                Opponent Warband Rating
+                {lang === 'es' ? 'Valoración de banda rival' : 'Opponent Warband Rating'}
               </label>
               <input
                 id="opp-wr"
@@ -445,9 +462,10 @@ export const BattleView: React.FC<BattleViewProps> = ({
           <div className="card-elevated">
             <div className="row-between">
               <div>
-                <strong>Battle Groups &amp; Reserves</strong>
+                <strong>{t('battleGroupsTitle')}</strong>
                 <div className="small muted">
-                  Reinforcements: {setupScenario.reinforcementsRound} (adjust groups if Twist modifies them)
+                  {lang === 'es' ? 'Refuerzos:' : 'Reinforcements:'} {setupScenario.reinforcementsRound}{' '}
+                  {lang === 'es' ? '(ajusta grupos si el Giro los modifica)' : '(adjust groups if Twist modifies them)'}
                 </div>
               </div>
               <div className="life-stepper">
@@ -489,7 +507,7 @@ export const BattleView: React.FC<BattleViewProps> = ({
                       )
                     }
                   >
-                    Group {g} ({count}): {isRes ? 'In Reserve' : 'On Field'}
+                    Group {g} ({count}): {isRes ? (lang === 'es' ? 'En Reserva' : 'In Reserve') : (lang === 'es' ? 'En Mesa' : 'On Field')}
                   </button>
                 );
               })}
@@ -523,7 +541,7 @@ export const BattleView: React.FC<BattleViewProps> = ({
           </div>
 
           <button type="button" className="btn btn-primary" onClick={startBattle}>
-            <Play size={18} aria-hidden="true" /> Start Battle
+            <Play size={18} aria-hidden="true" /> {t('startBattleBtn')}
           </button>
         </section>
 
@@ -719,14 +737,14 @@ export const BattleView: React.FC<BattleViewProps> = ({
         <div className="row-between">
           <div>
             <div className="row-wrap">
-              <h2>Round {battle.round}</h2>
-              <span className="badge badge-accent">{activeScenario.name}</span>
+              <h2>{t('roundLabel', { n: battle.round })}</h2>
+              <span className="badge badge-accent">{loc(activeScenario.name)}</span>
             </div>
-            {activeTwist && <div className="small muted">Twist: {activeTwist.name}</div>}
+            {activeTwist && <div className="small muted">{lang === 'es' ? 'Giro:' : 'Twist:'} {loc(activeTwist.name)}</div>}
           </div>
           <div className="row-wrap">
             <button type="button" className="btn btn-sm" onClick={() => setShowScenarioModal(true)}>
-              Scenario Rules
+              {lang === 'es' ? 'Reglas del Escenario' : 'Scenario Rules'}
             </button>
             <button
               type="button"
@@ -746,13 +764,13 @@ export const BattleView: React.FC<BattleViewProps> = ({
                 setShowEndBattleModal(true);
               }}
             >
-              <Flag size={14} aria-hidden="true" /> End Battle
+              <Flag size={14} aria-hidden="true" /> {lang === 'es' ? 'Fin de Batalla' : 'End Battle'}
             </button>
           </div>
         </div>
 
-        <div className="subtab-list" role="tablist" aria-label="Round sequence">
-          {ROUND_STEPS.map((st) => (
+        <div className="subtab-list" role="tablist" aria-label={lang === 'es' ? 'Secuencia de ronda' : 'Round sequence'}>
+          {roundSteps.map((st) => (
             <button
               key={st.id}
               type="button"
@@ -768,7 +786,7 @@ export const BattleView: React.FC<BattleViewProps> = ({
 
         <div className="kpi-grid">
           <div className="kpi-box">
-            <div className="kpi-label">Round {battle.round} Priority</div>
+            <div className="kpi-label">{lang === 'es' ? `Prioridad Ronda ${battle.round}` : `Round ${battle.round} Priority`}</div>
             <div className="row-wrap" style={{ marginTop: '0.25rem' }}>
               <button
                 type="button"
@@ -776,7 +794,7 @@ export const BattleView: React.FC<BattleViewProps> = ({
                 aria-pressed={battle.priorityHolder === 'us'}
                 onClick={() => patchBattle((b) => ({ ...b, priorityHolder: 'us' }))}
               >
-                Us
+                {lang === 'es' ? 'Nosotros' : 'Us'}
               </button>
               <button
                 type="button"
@@ -850,9 +868,9 @@ export const BattleView: React.FC<BattleViewProps> = ({
           style={{ padding: '0.55rem 0.75rem' }}
         >
           <div className="small">
-            <strong>Bloodied or Taken Down:</strong> {bloodiedOrDownCount} / 5
-            {needsFleeTest && ' — Flee Test required at end of round!'}
-            {hasBannerOnField && ' (Banner active: may re-roll Flee Test)'}
+            <strong>{lang === 'es' ? 'Malheridos o Abatidos:' : 'Bloodied or Taken Down:'}</strong> {bloodiedOrDownCount} / 5
+            {needsFleeTest && (lang === 'es' ? ' — ¡Chequeo de huida obligatorio al fin de ronda!' : ' — Flee Test required at end of round!')}
+            {hasBannerOnField && (lang === 'es' ? ' (Estandarte activo: puedes repetir Chequeo de Huida)' : ' (Banner active: may re-roll Flee Test)')}
           </div>
           <div className="row-wrap">
             <button
@@ -860,33 +878,41 @@ export const BattleView: React.FC<BattleViewProps> = ({
               className="btn btn-sm"
               onClick={() => {
                 setDicePrompt({
-                  title: 'Flee Test (d6)',
-                  subtitle: '1: Warband flees and battle ends. 2–6: Warband holds.',
+                  title: lang === 'es' ? 'Chequeo de Huida (d6)' : 'Flee Test (d6)',
+                  subtitle: lang === 'es' ? '1: La banda huye y la batalla termina. 2–6: La banda resiste.' : '1: Warband flees and battle ends. 2–6: Warband holds.',
                   mode: 'd6',
                   describe: ([r]) =>
                     r === 1
-                      ? 'd6 = 1 → Warband FLEES and battle ends!'
+                      ? lang === 'es'
+                        ? 'd6 = 1 → ¡La banda HUYE y la batalla termina!'
+                        : 'd6 = 1 → Warband FLEES and battle ends!'
+                      : lang === 'es'
+                      ? `d6 = ${r} (2+) → La banda resiste.`
                       : `d6 = ${r} (2+) → Warband holds.`,
                   onConfirm: ([r]) => {
                     setBattleToast(
                       r === 1
-                        ? 'Flee Test: 1 — Warband FLEES and battle ends!'
+                        ? lang === 'es'
+                          ? 'Chequeo de Huida: 1 — ¡La banda HUYE y la batalla termina!'
+                          : 'Flee Test: 1 — Warband FLEES and battle ends!'
+                        : lang === 'es'
+                        ? `Chequeo de Huida: ${r} (2+) — La banda resiste.`
                         : `Flee Test: ${r} (2+) — Warband holds.`
                     );
                   },
                 });
               }}
             >
-              Flee Test (d6)
+              {lang === 'es' ? 'Chequeo de Huida (d6)' : 'Flee Test (d6)'}
             </button>
             <button
               type="button"
               className="btn btn-sm"
               disabled={!battle.actionHistory?.length}
               onClick={undoLastBattleAction}
-              title="Undo last battle action"
+              title={lang === 'es' ? 'Deshacer última acción' : 'Undo last battle action'}
             >
-              <RotateCcw size={14} aria-hidden="true" /> Undo
+              <RotateCcw size={14} aria-hidden="true" /> {t('undoBtn')}
               {battle.actionHistory?.length ? ` (${battle.actionHistory.length})` : ''}
             </button>
             <button
@@ -894,9 +920,9 @@ export const BattleView: React.FC<BattleViewProps> = ({
               className="btn btn-sm"
               disabled={!battle.roundHistory?.length}
               onClick={undoRound}
-              title="Go back to previous round"
+              title={lang === 'es' ? 'Volver a la ronda anterior' : 'Go back to previous round'}
             >
-              <ArrowLeft size={14} aria-hidden="true" /> Prev Round
+              <ArrowLeft size={14} aria-hidden="true" /> {lang === 'es' ? 'Ronda Ant.' : 'Prev Round'}
             </button>
             <button type="button" className="btn btn-sm btn-gold" onClick={advanceRound}>
               <RotateCcw size={14} aria-hidden="true" /> Next Round
@@ -1498,22 +1524,22 @@ export const BattleView: React.FC<BattleViewProps> = ({
                       setKillFeedbackId((cur) => (cur === f.instanceId ? null : cur));
                     }, 1800);
                     setBattleToast(
-                      `${f.customName || tpl.name}: +1 Enemy Down (Total: ${nextKills})`
+                      `${f.customName || loc(tpl.name)}: ${t('enemyDownBtn')} (${lang === 'es' ? 'Total' : 'Total'}: ${nextKills})`
                     );
                   }}
                 >
                   {killFeedbackId === f.instanceId
-                    ? `✓ +1 Kill (${fs.enemiesTakenDown})`
+                    ? `✓ +1 ${lang === 'es' ? 'Baja' : 'Kill'} (${fs.enemiesTakenDown})`
                     : fs.enemiesTakenDown > 0
-                    ? `+1 Enemy Down (${fs.enemiesTakenDown})`
-                    : '+1 Enemy Down'}
+                    ? `${t('enemyDownBtn')} (${fs.enemiesTakenDown})`
+                    : t('enemyDownBtn')}
                 </button>
                 {fs.enemiesTakenDown > 0 && (
                   <button
                     type="button"
                     className="btn btn-sm btn-ghost"
-                    aria-label="Undo 1 enemy down"
-                    title="Undo 1 enemy down"
+                    aria-label={lang === 'es' ? 'Deshacer 1 enemigo abatido' : 'Undo 1 enemy down'}
+                    title={lang === 'es' ? 'Deshacer 1 enemigo abatido' : 'Undo 1 enemy down'}
                     onClick={() => {
                       const nextKills = Math.max(0, fs.enemiesTakenDown - 1);
                       patchFighterBattle(f.instanceId, (x) => ({
@@ -1521,7 +1547,7 @@ export const BattleView: React.FC<BattleViewProps> = ({
                         enemiesTakenDown: Math.max(0, x.enemiesTakenDown - 1),
                       }));
                       setBattleToast(
-                        `${f.customName || tpl.name}: Kills adjusted to ${nextKills}`
+                        `${f.customName || loc(tpl.name)}: ${lang === 'es' ? 'Bajas ajustadas a' : 'Kills adjusted to'} ${nextKills}`
                       );
                     }}
                   >
@@ -1978,11 +2004,11 @@ export const BattleView: React.FC<BattleViewProps> = ({
       <ModalDialog
         open={showEndBattleModal}
         onClose={() => setShowEndBattleModal(false)}
-        title="End Battle & Proceed to Aftermath"
+        title={t('endBattleBtn')}
         footer={
           <>
             <button type="button" className="btn" onClick={() => setShowEndBattleModal(false)}>
-              Keep Playing
+              {lang === 'es' ? 'Seguir jugando' : 'Keep Playing'}
             </button>
             <button
               type="button"
