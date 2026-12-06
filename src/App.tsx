@@ -24,7 +24,15 @@ interface BeforeInstallPromptEvent extends Event {
 export const App: React.FC = () => {
   const { lang, setLang, t } = useI18n();
   const [appState, setAppState] = useState<AppStorageState>(() => loadAppState());
-  const [activeTab, setActiveTab] = useState<MainTab>('roster');
+  const [activeTab, setActiveTab] = useState<MainTab>(() => {
+    try {
+      const saved = localStorage.getItem('bdc_active_tab_v1') as MainTab | null;
+      if (saved === 'roster' || saved === 'battle' || saved === 'campaign' || saved === 'reference') {
+        return saved;
+      }
+    } catch {}
+    return 'roster';
+  });
   const [showDiceTray, setShowDiceTray] = useState(false);
   const [showSettings, setShowSettings] = useState(false);
   const [transferMode, setTransferMode] = useState<TransferMode>(null);
@@ -96,6 +104,12 @@ export const App: React.FC = () => {
     saveAppState(appState);
   }, [appState]);
 
+  useEffect(() => {
+    try {
+      localStorage.setItem('bdc_active_tab_v1', activeTab);
+    } catch {}
+  }, [activeTab]);
+
   const activeWarband = useMemo(() => {
     return (
       appState.warbands.find((w) => w.id === appState.activeWarbandId) ?? appState.warbands[0]
@@ -109,12 +123,16 @@ export const App: React.FC = () => {
 
   const updateActiveWarband = (updater: (wb: Warband) => Warband) => {
     if (!activeWarband) return;
-    setAppState((prev) => ({
-      ...prev,
-      warbands: prev.warbands.map((w) =>
-        w.id === activeWarband.id ? { ...updater(w), updatedAt: new Date().toISOString() } : w
-      ),
-    }));
+    setAppState((prev) => {
+      const next: AppStorageState = {
+        ...prev,
+        warbands: prev.warbands.map((w) =>
+          w.id === activeWarband.id ? { ...updater(w), updatedAt: new Date().toISOString() } : w
+        ),
+      };
+      saveAppState(next);
+      return next;
+    });
   };
 
   return (
@@ -164,6 +182,23 @@ export const App: React.FC = () => {
       </header>
 
       <main className="main-content">
+        {activeWarband?.activeAftermath && activeTab !== 'campaign' && (
+          <div
+            className="card-elevated card-warning row-between"
+            style={{ marginBottom: '0.75rem', padding: '0.6rem 0.85rem' }}
+          >
+            <span className="small">
+              <strong>Aftermath in progress</strong> — Step {activeWarband.activeAftermath.step} of 7
+            </span>
+            <button
+              type="button"
+              className="btn btn-sm btn-primary"
+              onClick={() => setActiveTab('campaign')}
+            >
+              Resume Aftermath
+            </button>
+          </div>
+        )}
         {activeTab === 'roster' && activeWarband && (
           <RosterView
             warbands={appState.warbands}
@@ -218,7 +253,10 @@ export const App: React.FC = () => {
                 downtimeLog: [],
                 manualIncomeSilver: 0,
               };
-              updateActiveWarband((wb) => ({ ...wb, activeAftermath: initialAftermath }));
+              updateActiveWarband((wb) => ({
+                ...wb,
+                activeAftermath: wb.activeAftermath ?? initialAftermath,
+              }));
               setActiveTab('campaign');
             }}
             onInspectRule={setInspectedRule}

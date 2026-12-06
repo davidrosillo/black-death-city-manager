@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   Building2,
   Castle,
@@ -97,6 +97,11 @@ export const CampaignView: React.FC<CampaignViewProps> = ({
 }) => {
   const af = warband.activeAftermath ?? null;
   const [subMode, setSubMode] = useState<'overview' | 'aftermath'>(af ? 'aftermath' : 'overview');
+  useEffect(() => {
+    if (warband.activeAftermath) {
+      setSubMode('aftermath');
+    }
+  }, [Boolean(warband.activeAftermath)]);
   const [showAddHoldingModal, setShowAddHoldingModal] = useState(false);
   const [showUpgradeModal, setShowUpgradeModal] = useState(false);
   const [dicePrompt, setDicePrompt] = useState<DicePromptRequest | null>(null);
