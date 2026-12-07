@@ -188,14 +188,14 @@ export const App: React.FC = () => {
             style={{ marginBottom: '0.75rem', padding: '0.6rem 0.85rem' }}
           >
             <span className="small">
-              <strong>Aftermath in progress</strong> — Step {activeWarband.activeAftermath.step} of 7
+              <strong>{t('aftermathTitle')}</strong> — {lang === 'es' ? `Paso ${activeWarband.activeAftermath.step} de 7` : `Step ${activeWarband.activeAftermath.step} of 7`}
             </span>
             <button
               type="button"
               className="btn btn-sm btn-primary"
               onClick={() => setActiveTab('campaign')}
             >
-              Resume Aftermath
+              {t('resumeAftermath', { step: activeWarband.activeAftermath.step })}
             </button>
           </div>
         )}
