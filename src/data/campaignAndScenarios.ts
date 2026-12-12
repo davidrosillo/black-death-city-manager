@@ -422,7 +422,7 @@ export const SCENARIOS: Scenario[] = [
       {
         roll: '4',
         name: 'First to Arrive',
-        description: 'During deployment, underdog sets up their battle group wholly within 12" of entry point instead of 6".',
+        description: 'In the first round, the underdog can add 1 to run rolls made for friendly fighters.',
       },
       {
         roll: '5',

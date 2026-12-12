@@ -17,7 +17,7 @@ const en = {
   // Settings
   settingsTitle: 'App Settings',
   languageLabel: 'Language',
-  languageHint: 'English matches the v1.20 PDF; Spanish matches bdc-wiki.palanka.org/es.',
+  languageHint: 'English matches the v1.21 PDF; Spanish matches bdc-wiki.palanka.org/es.',
   colorSchemeLegend: 'Color scheme',
   themeSystem: 'System (Currently {mode})',
   themeDark: 'Dark (Night / Low-light table)',
@@ -44,6 +44,7 @@ const en = {
   newWarband: 'New Warband',
   cloudSync: 'Cloud Sync',
   exportJson: 'Export JSON',
+  exportPdf: 'Export PDF',
   importJson: 'Import JSON',
   deleteWarband: 'Delete warband',
   silverStash: 'Silver (Stash)',
@@ -51,7 +52,7 @@ const en = {
   fightersCount: 'Fighters',
   battlesCount: 'Battles',
   stashBtn: 'Stash ({items} items · {leeches} Leeches)',
-  warbandValid: 'Valid warband (Black Death City v1.20)',
+  warbandValid: 'Valid warband (Black Death City v1.21)',
   warbandErrors: 'Warband requirements not met:',
   warbandWarnings: 'Warband warnings:',
   fightersHeading: 'Fighters ({count})',
@@ -251,7 +252,7 @@ const en = {
   raritySearchTitle: 'Rare Item / Relic Search',
 
   // Reference View
-  referenceTitle: 'Rules Reference (v1.20)',
+  referenceTitle: 'Rules Reference (v1.21)',
   searchRulesPlaceholder: 'Search rules, traits, injuries, scenarios...',
   tabCore: 'Core & Battle',
   tabTraits: 'Weapon Traits',
@@ -330,6 +331,7 @@ const es: Record<TranslationKey, string> = {
   newWarband: 'Nueva Banda',
   cloudSync: 'Nube',
   exportJson: 'Exportar JSON',
+  exportPdf: 'Exportar PDF',
   importJson: 'Importar JSON',
   deleteWarband: 'Eliminar banda',
   silverStash: 'Plata (Alijo)',
@@ -337,7 +339,7 @@ const es: Record<TranslationKey, string> = {
   fightersCount: 'Guerreros',
   battlesCount: 'Batallas',
   stashBtn: 'Alijo ({items} obj. · {leeches} Sanguijuelas)',
-  warbandValid: 'Banda válida (Black Death City v1.20)',
+  warbandValid: 'Banda válida (Black Death City v1.21)',
   warbandErrors: 'Requisitos de banda no cumplidos:',
   warbandWarnings: 'Avisos de banda:',
   fightersHeading: 'Guerreros ({count})',
@@ -537,7 +539,7 @@ const es: Record<TranslationKey, string> = {
   raritySearchTitle: 'Búsqueda de Objetos Raros / Reliquias',
 
   // Reference View
-  referenceTitle: 'Referencia de Reglas (v1.20)',
+  referenceTitle: 'Referencia de Reglas (v1.21)',
   searchRulesPlaceholder: 'Buscar reglas, rasgos, heridas, escenarios...',
   tabCore: 'Reglas Básicas y Batalla',
   tabTraits: 'Rasgos de Armas',

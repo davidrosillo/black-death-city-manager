@@ -1995,9 +1995,15 @@ export const FACTION_ARMOURY_LISTS: Record<string, FactionArmouryLists> = {
           'sword',
           'zweihander',
         ],
-        ranged: ['cursed_crossbow'],
+        ranged: [],
         armour: [],
         items: ['spectral_banner'],
+      },
+      'Wraith Ranged Weapon List': {
+        melee: [],
+        ranged: ['cursed_crossbow'],
+        armour: [],
+        items: [],
       },
       'Champion List': {
         melee: [],

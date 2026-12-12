@@ -1531,7 +1531,7 @@ export const SKILLS: Skill[] = [
     factionId: 'nachtwraiths',
     eligibilityText: 'Any Wraith fighter',
     requiredKeywords: ['Wraith'],
-    description: 'If equipped with a Scythe or Ensorcelled Scythe, add 1 to its Attacks value.',
+    description: 'If equipped with a Scythe, add 1 to its Attacks value.',
   },
   {
     id: 'nw_fade_from_existence',

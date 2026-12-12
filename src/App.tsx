@@ -141,7 +141,7 @@ export const App: React.FC = () => {
         <div className="top-brand">
           <div className="top-brand-title">
             <span>{t('appTitle')}</span>
-            <span className="badge badge-accent">v1.20</span>
+            <span className="badge badge-accent">v1.21</span>
           </div>
           {activeWarband && (
             <div className="top-brand-sub">
@@ -347,8 +347,8 @@ export const App: React.FC = () => {
               value={lang}
               onChange={(e) => setLang(e.target.value as Language)}
             >
-              <option value="en">English (Official v1.20)</option>
-              <option value="es">Español (Fanmade v1.20)</option>
+              <option value="en">English (Official v1.21)</option>
+              <option value="es">Español (Fanmade v1.21)</option>
             </select>
             <span className="small muted">{t('languageHint')}</span>
           </div>

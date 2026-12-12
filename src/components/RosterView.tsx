@@ -7,6 +7,7 @@ import {
   Dices,
   Download,
   Edit3,
+  FileText,
   Plus,
   Skull,
   Trash2,
@@ -18,6 +19,7 @@ import { ARMOURS, ITEMS, MELEE_WEAPONS, RANGED_WEAPONS, WEAPON_TRAITS } from '..
 import { SKILLS, SPELL_LORES } from '../data/spellsAndSkills';
 import { STASH_ITEM_DETAILS } from '../data/campaignAndScenarios';
 import { useI18n } from '../i18n';
+import { generateWarbandRosterPdf } from '../utils/rosterPdfExport';
 import { DicePromptModal, type DicePromptRequest } from './DicePromptModal';
 import type { FactionId, FighterRole, OwnedFighter, Warband } from '../types/game';
 import {
@@ -278,6 +280,28 @@ export const RosterView: React.FC<RosterViewProps> = ({
               }}
             >
               <Plus size={16} aria-hidden="true" /> {t('newWarband')}
+            </button>
+            <button
+              type="button"
+              className="btn"
+              onClick={async () => {
+                const bytes = await generateWarbandRosterPdf(activeWarband, lang);
+                const blob = new Blob([bytes.buffer as ArrayBuffer], { type: 'application/pdf' });
+                const url = URL.createObjectURL(blob);
+                const a = document.createElement('a');
+                const safeName = (activeWarband.name || 'warband')
+                  .toLowerCase()
+                  .replace(/[^a-z0-9]+/gi, '-')
+                  .replace(/^-|-$/g, '');
+                a.href = url;
+                a.download = `${safeName || 'warband'}-roster-${lang}.pdf`;
+                a.click();
+                setTimeout(() => URL.revokeObjectURL(url), 1000);
+              }}
+              title={t('exportPdf')}
+              aria-label={t('exportPdf')}
+            >
+              <FileText size={16} aria-hidden="true" /> PDF
             </button>
             <button
               type="button"
