@@ -15,21 +15,22 @@ import {
   getTemplate,
 } from './rulesEngine';
 
-// A4 Portrait in PDF points (595.28 x 841.89)
-const PAGE_W = 595.28;
 const PAGE_H = 841.89;
-const MARGIN = 28;
-const CONTENT_W = PAGE_W - MARGIN * 2;
 
-const COL_PARCHMENT = rgb(0.955, 0.945, 0.925);
-const COL_CARD_BG = rgb(0.985, 0.98, 0.968);
-const COL_HEADER_BG = rgb(0.14, 0.13, 0.12);
-const COL_SUBHEADER_BG = rgb(0.86, 0.85, 0.83);
-const COL_INK = rgb(0.11, 0.1, 0.09);
-const COL_MUTED = rgb(0.38, 0.36, 0.34);
-const COL_BORDER = rgb(0.16, 0.15, 0.14);
-const COL_ACCENT = rgb(0.54, 0.16, 0.14);
 const COL_WHITE = rgb(0.99, 0.99, 0.99);
+const COL_SUBHEADER = rgb(0.865, 0.865, 0.865);
+const COL_DARK = rgb(0.06, 0.06, 0.06);
+const COL_INK = rgb(0.1, 0.09, 0.09);
+const COL_MUTED = rgb(0.32, 0.3, 0.28);
+const COL_ACCENT = rgb(0.55, 0.14, 0.12);
+
+function sanitizeWinAnsi(text: string): string {
+  return text
+    .replace(/…/g, '...')
+    .replace(/[“”]/g, '"')
+    .replace(/[‘’]/g, "'")
+    .replace(/[^\x20-\x7E\xA0-\xFF\n]/g, ' ');
+}
 
 function wrapText(text: string, font: PDFFont, size: number, maxWidth: number): string[] {
   const clean = sanitizeWinAnsi(text).replace(/\r/g, '').trim();
@@ -57,33 +58,21 @@ function wrapText(text: string, font: PDFFont, size: number, maxWidth: number): 
   return lines;
 }
 
-function drawBox(
+function coverRect(
   page: PDFPage,
   x: number,
   yTop: number,
   w: number,
   h: number,
-  fill = COL_CARD_BG,
-  border = COL_BORDER,
-  borderWidth = 1
+  color = COL_WHITE
 ) {
   page.drawRectangle({
     x,
     y: PAGE_H - yTop - h,
     width: w,
     height: h,
-    color: fill,
-    borderColor: border,
-    borderWidth,
+    color,
   });
-}
-
-function sanitizeWinAnsi(text: string): string {
-  return text
-    .replace(/…/g, '...')
-    .replace(/[“”]/g, '"')
-    .replace(/[‘’]/g, "'")
-    .replace(/[^\x20-\x7E\xA0-\xFF\n]/g, ' ');
 }
 
 function drawTextTop(
@@ -128,25 +117,30 @@ function drawCenteredTextTop(
   });
 }
 
-function drawCircleTop(
-  page: PDFPage,
-  cx: number,
-  cyTop: number,
-  r: number,
-  filled: boolean
-) {
+function drawDotTop(page: PDFPage, cx: number, cyTop: number, r: number, color = COL_ACCENT) {
   page.drawCircle({
     x: cx,
     y: PAGE_H - cyTop,
     size: r,
-    color: filled ? COL_ACCENT : COL_WHITE,
-    borderColor: COL_BORDER,
-    borderWidth: 1.1,
+    color,
   });
 }
 
-export async function generateWarbandRosterPdf(warband: Warband, lang: Language): Promise<Uint8Array> {
-  const doc = await PDFDocument.create();
+export async function generateWarbandRosterPdf(
+  warband: Warband,
+  lang: Language,
+  templateBytes?: Uint8Array
+): Promise<Uint8Array> {
+  let rawTemplate = templateBytes;
+  if (!rawTemplate) {
+    const res = await fetch('/warband-roster-template.pdf');
+    if (!res.ok) {
+      throw new Error(`Failed to load PDF template (${res.status})`);
+    }
+    rawTemplate = new Uint8Array(await res.arrayBuffer());
+  }
+
+  const doc = await PDFDocument.load(rawTemplate);
   const fontRegular = await doc.embedFont(StandardFonts.Helvetica);
   const fontBold = await doc.embedFont(StandardFonts.HelveticaBold);
   const fontSerifBold = await doc.embedFont(StandardFonts.TimesRomanBold);
@@ -164,519 +158,406 @@ export async function generateWarbandRosterPdf(warband: Warband, lang: Language)
   const allSpells = Object.values(SPELL_LORES).flatMap((l) => l.spells);
 
   // ===========================================================================
-  // PAGE 1: WARBAND SHEET
+  // PAGE 1: OFFICIAL WARBAND SHEET OVERLAY
   // ===========================================================================
-  const p1 = doc.addPage([PAGE_W, PAGE_H]);
-  p1.drawRectangle({ x: 0, y: 0, width: PAGE_W, height: PAGE_H, color: COL_PARCHMENT });
+  const pages = doc.getPages();
+  const p1 = pages[0];
 
-  let y = MARGIN;
+  if (es) {
+    // Translate official English labels on Page 1
+    coverRect(p1, 48, 44, 224, 38, COL_WHITE);
+    drawTextTop(p1, 'Nombre de la Banda:', 50, 52, fontSerifBold, 20, COL_INK);
 
-  // Warband Name box
-  drawBox(p1, MARGIN, y, CONTENT_W, 46);
+    coverRect(p1, 52, 115, 80, 30, COL_WHITE);
+    drawTextTop(p1, 'Facción:', 55, 121, fontSerifBold, 17, COL_INK);
+
+    coverRect(p1, 320, 115, 76, 30, COL_WHITE);
+    drawTextTop(p1, 'Origen:', 324, 121, fontSerifBold, 17, COL_INK);
+
+    coverRect(p1, 52, 165, 68, 28, COL_WHITE);
+    drawTextTop(p1, 'Alijo:', 55, 169, fontSerifBold, 17, COL_INK);
+
+    coverRect(p1, 44, 245, 88, 21, COL_DARK);
+    drawCenteredTextTop(p1, 'Frascos de Sanguijuelas', 44, 250, 88, fontBold, 7.2, COL_WHITE);
+
+    coverRect(p1, 336, 170, 190, 32, COL_WHITE);
+    drawCenteredTextTop(p1, 'Valoración de Banda', 336, 174, 190, fontSerifBold, 16, COL_INK);
+
+    // Stronghold header & fields
+    coverRect(p1, 95, 285, 130, 28, COL_WHITE);
+    drawTextTop(p1, 'Bastión', 98, 289, fontSerifBold, 18, COL_INK);
+    coverRect(p1, 102, 316, 40, 14, COL_WHITE);
+    drawTextTop(p1, 'Nombre:', 104, 318, fontBold, 8.5, COL_INK);
+    coverRect(p1, 102, 332, 30, 13, COL_WHITE);
+    drawTextTop(p1, 'Tipo:', 104, 334, fontBold, 8, COL_INK);
+
+    // Stronghold level table headers & rows
+    coverRect(p1, 46, 361, 52, 14, COL_SUBHEADER);
+    drawCenteredTextTop(p1, 'Nivel', 46, 364, 52, fontBold, 8, COL_INK);
+    coverRect(p1, 104, 361, 120, 14, COL_SUBHEADER);
+    drawCenteredTextTop(p1, 'Ingresos', 104, 364, 120, fontBold, 8, COL_INK);
+    coverRect(p1, 228, 361, 96, 14, COL_SUBHEADER);
+    drawCenteredTextTop(p1, 'Mejoras', 228, 364, 96, fontBold, 8, COL_INK);
+
+    // Replace "1st / 2nd / 3rd" and "silver" with Spanish in Stronghold table
+    const shRowY = [377, 392, 407];
+    ['1.º', '2.º', '3.º'].forEach((lvlLbl, idx) => {
+      coverRect(p1, 46, shRowY[idx], 52, 12, COL_WHITE);
+      drawCenteredTextTop(p1, lvlLbl, 46, shRowY[idx] + 2, 52, fontRegular, 7.5, COL_INK);
+      coverRect(p1, 104, shRowY[idx], 120, 12, COL_WHITE);
+      drawCenteredTextTop(p1, `${idx + 3}d6x5 plata`, 104, shRowY[idx] + 2, 120, fontRegular, 7.5, COL_INK);
+    });
+
+    // Upgrades & Tracker headers
+    coverRect(p1, 355, 286, 135, 12, COL_SUBHEADER);
+    drawCenteredTextTop(p1, 'Mejoras', 355, 287, 135, fontBold, 8, COL_INK);
+    coverRect(p1, 349, 300, 75, 14, COL_WHITE);
+    drawTextTop(p1, '1.ª Mejora:', 350, 302, fontBold, 8, COL_INK);
+    coverRect(p1, 349, 360, 75, 15, COL_WHITE);
+    drawTextTop(p1, '2.ª Mejora:', 350, 362, fontBold, 8, COL_INK);
+
+    coverRect(p1, 507, 286, 43, 12, COL_DARK);
+    drawCenteredTextTop(p1, 'Reg.', 507, 287, 43, fontBold, 7.5, COL_WHITE);
+
+    // Holdings title & headers
+    coverRect(p1, 245, 435, 105, 30, COL_WHITE);
+    drawCenteredTextTop(p1, 'Posesiones', 245, 440, 105, fontSerifBold, 18, COL_INK);
+
+    coverRect(p1, 70, 479, 95, 15, COL_SUBHEADER);
+    drawCenteredTextTop(p1, 'Nombre', 70, 482, 95, fontBold, 8.5, COL_INK);
+    coverRect(p1, 240, 479, 60, 15, COL_SUBHEADER);
+    drawCenteredTextTop(p1, 'Tipo', 240, 482, 60, fontBold, 8.5, COL_INK);
+    coverRect(p1, 360, 479, 55, 15, COL_SUBHEADER);
+    drawCenteredTextTop(p1, 'Ingresos', 360, 482, 55, fontBold, 8.5, COL_INK);
+    coverRect(p1, 465, 479, 55, 15, COL_SUBHEADER);
+    drawCenteredTextTop(p1, 'Notas', 465, 482, 55, fontBold, 8.5, COL_INK);
+
+    // Notes title
+    coverRect(p1, 54, 675, 92, 30, COL_WHITE);
+    drawTextTop(p1, 'Notas...', 57, 680, fontSerifBold, 17, COL_INK);
+  }
+
+  // Fill Page 1 Data
+  drawTextTop(p1, warband.name, es ? 245 : 276, 56, fontBold, 15, COL_ACCENT);
   drawTextTop(
     p1,
-    es ? 'Nombre de la Banda:' : 'Warband Name:',
-    MARGIN + 10,
-    y + 7,
-    fontSerifBold,
-    13,
+    faction ? loc(faction.name) : warband.factionId,
+    es ? 124 : 138,
+    125,
+    fontBold,
+    11,
     COL_INK
   );
-  drawTextTop(p1, warband.name, MARGIN + 150, y + 7, fontBold, 14, COL_ACCENT);
-  drawTextTop(
-    p1,
-    'Black Death City v1.21',
-    MARGIN + CONTENT_W - 115,
-    y + 10,
-    fontRegular,
-    8.5,
-    COL_MUTED
-  );
-  y += 54;
-
-  // Faction & Origin
-  const halfW = (CONTENT_W - 10) / 2;
-  drawBox(p1, MARGIN, y, halfW, 34);
-  drawTextTop(p1, es ? 'Facción:' : 'Faction:', MARGIN + 10, y + 6, fontSerifBold, 11);
-  drawTextTop(p1, faction ? loc(faction.name) : warband.factionId, MARGIN + 65, y + 7, fontBold, 11);
-
-  drawBox(p1, MARGIN + halfW + 10, y, halfW, 34);
-  drawTextTop(p1, es ? 'Origen:' : 'Origin:', MARGIN + halfW + 20, y + 6, fontSerifBold, 11);
   drawTextTop(
     p1,
     origin ? loc(origin.name) : warband.originId,
-    MARGIN + halfW + 72,
-    y + 7,
+    es ? 388 : 400,
+    125,
     fontBold,
-    11
-  );
-  y += 42;
-
-  // Stash & Warband Rating
-  drawBox(p1, MARGIN, y, halfW, 92);
-  drawTextTop(p1, es ? 'Alijo:' : 'Stash:', MARGIN + 10, y + 6, fontSerifBold, 12);
-  drawTextTop(
-    p1,
-    `${warband.silver}${silverUnit}`,
-    MARGIN + 58,
-    y + 7,
-    fontBold,
-    12,
-    COL_ACCENT
+    11,
+    COL_INK
   );
 
+  // Stash silver + items
+  drawTextTop(p1, `${warband.silver}${silverUnit}`, 124, 172, fontBold, 13, COL_ACCENT);
   const stashNames = warband.stash.map((s) => {
     if (s.customName) return s.customName;
     const w =
-      MELEE_WEAPONS[s.refId] ||
-      RANGED_WEAPONS[s.refId] ||
-      ARMOURS[s.refId] ||
-      ITEMS[s.refId];
+      MELEE_WEAPONS[s.refId] || RANGED_WEAPONS[s.refId] || ARMOURS[s.refId] || ITEMS[s.refId];
     return w ? loc(w.name) : s.refId;
   });
-  const stashLines = wrapText(
-    stashNames.length > 0 ? stashNames.join(', ') : es ? '(Sin objetos en el alijo)' : '(No stored items)',
-    fontRegular,
-    8.5,
-    halfW - 20
-  );
-  stashLines.slice(0, 3).forEach((ln, idx) => {
-    drawTextTop(p1, ln, MARGIN + 10, y + 25 + idx * 11, fontRegular, 8.5, COL_MUTED);
-  });
+  if (stashNames.length > 0) {
+    wrapText(stashNames.join(', '), fontRegular, 8, 224)
+      .slice(0, 4)
+      .forEach((ln, idx) => {
+        drawTextTop(p1, ln, 54, 197 + idx * 10.5, fontRegular, 8, COL_MUTED);
+      });
+  }
 
-  // Jars of Canal Leeches bar at bottom of Stash box
-  drawBox(p1, MARGIN, y + 70, 145, 22, COL_HEADER_BG);
-  drawTextTop(
-    p1,
-    es ? 'Frascos de sanguijuelas' : 'Jars of Canal Leeches',
-    MARGIN + 6,
-    y + 76,
-    fontBold,
-    8.5,
-    COL_WHITE
-  );
-  drawBox(p1, MARGIN + 145, y + 70, halfW - 145, 22, COL_CARD_BG);
-  drawCenteredTextTop(
-    p1,
-    String(warband.jarsOfLeeches),
-    MARGIN + 145,
-    y + 75,
-    halfW - 145,
-    fontBold,
-    11
-  );
+  // Jars of Canal Leeches
+  drawCenteredTextTop(p1, String(warband.jarsOfLeeches), 135, 250, 148, fontBold, 11, COL_INK);
 
-  // Warband Rating box
-  drawBox(p1, MARGIN + halfW + 10, y, halfW, 92);
-  drawCenteredTextTop(
-    p1,
-    es ? 'Valoración de Banda' : 'Warband Rating',
-    MARGIN + halfW + 10,
-    y + 8,
-    halfW,
-    fontSerifBold,
-    13
-  );
-  drawCenteredTextTop(
-    p1,
-    String(wr),
-    MARGIN + halfW + 10,
-    y + 34,
-    halfW,
-    fontBold,
-    26,
-    COL_ACCENT
-  );
+  // Warband Rating
+  drawCenteredTextTop(p1, String(wr), 312, 212, 238, fontBold, 26, COL_ACCENT);
   drawCenteredTextTop(
     p1,
     es
       ? `${warband.fighters.length} guerreros · ${warband.battlesFought} batallas`
       : `${warband.fighters.length} fighters · ${warband.battlesFought} battles`,
-    MARGIN + halfW + 10,
-    y + 70,
-    halfW,
-    fontRegular,
-    9,
-    COL_MUTED
-  );
-  y += 102;
-
-  // Stronghold Section
-  const shH = 128;
-  const leftShW = 295;
-  const trackerW = 46;
-  const upgW = CONTENT_W - leftShW - trackerW;
-
-  drawBox(p1, MARGIN, y, leftShW, shH);
-  drawTextTop(p1, es ? 'Bastión' : 'Stronghold', MARGIN + 10, y + 6, fontSerifBold, 14);
-  drawTextTop(
-    p1,
-    `${es ? 'Nombre:' : 'Name:'} ${stronghold ? loc(stronghold.name) : warband.strongholdId}`,
-    MARGIN + 10,
-    y + 26,
-    fontBold,
-    9.5
-  );
-  drawTextTop(
-    p1,
-    `${es ? 'Nivel:' : 'Level:'} ${shLevel.level} (${shLevel.incomeExpr}${silverUnit})`,
-    MARGIN + 10,
-    y + 40,
+    312,
+    250,
+    238,
     fontRegular,
     8.5,
     COL_MUTED
   );
 
-  // Stronghold level table
-  const tblY = y + 58;
-  const colL = 70;
-  const colI = 135;
-  const colU = leftShW - colL - colI;
-  drawBox(p1, MARGIN, tblY, colL, 16, COL_SUBHEADER_BG);
-  drawBox(p1, MARGIN + colL, tblY, colI, 16, COL_SUBHEADER_BG);
-  drawBox(p1, MARGIN + colL + colI, tblY, colU, 16, COL_SUBHEADER_BG);
-  drawCenteredTextTop(p1, es ? 'Nivel' : 'Level', MARGIN, tblY + 4, colL, fontBold, 8);
-  drawCenteredTextTop(p1, es ? 'Ingresos' : 'Income', MARGIN + colL, tblY + 4, colI, fontBold, 8);
-  drawCenteredTextTop(p1, es ? 'Mejoras' : 'Upgrades', MARGIN + colL + colI, tblY + 4, colU, fontBold, 8);
+  // Stronghold Name & Type
+  drawTextTop(
+    p1,
+    stronghold ? loc(stronghold.name) : warband.strongholdId,
+    es ? 145 : 144,
+    318,
+    fontBold,
+    9.5,
+    COL_INK
+  );
+  drawTextTop(
+    p1,
+    es
+      ? `Nivel ${shLevel.level} (${shLevel.incomeExpr}${silverUnit})`
+      : `Level ${shLevel.level} (${shLevel.incomeExpr}${silverUnit})`,
+    es ? 132 : 134,
+    334,
+    fontRegular,
+    8.5,
+    COL_MUTED
+  );
 
-  const shRows = es
-    ? [
-        ['1.º', '3d6×5 plata', '0'],
-        ['2.º', '4d6×5 plata', '1'],
-        ['3.º', '5d6×5 plata', '2'],
-      ]
-    : [
-        ['1st', '3d6×5 silver', '0'],
-        ['2nd', '4d6×5 silver', '1'],
-        ['3rd', '5d6×5 silver', '2'],
-      ];
-  shRows.forEach((r, idx) => {
-    const ry = tblY + 16 + idx * 18;
-    const isCur = shLevel.level === idx + 1;
-    const bg = isCur ? rgb(0.95, 0.91, 0.85) : COL_CARD_BG;
-    drawBox(p1, MARGIN, ry, colL, 18, bg);
-    drawBox(p1, MARGIN + colL, ry, colI, 18, bg);
-    drawBox(p1, MARGIN + colL + colI, ry, colU, 18, bg);
-    drawCenteredTextTop(p1, r[0], MARGIN, ry + 5, colL, isCur ? fontBold : fontRegular, 8);
-    drawCenteredTextTop(p1, r[1], MARGIN + colL, ry + 5, colI, isCur ? fontBold : fontRegular, 8);
-    drawCenteredTextTop(p1, r[2], MARGIN + colL + colI, ry + 5, colU, isCur ? fontBold : fontRegular, 8);
-  });
-
-  // Upgrades column
-  const upgX = MARGIN + leftShW;
-  drawBox(p1, upgX, y, upgW, 16, COL_SUBHEADER_BG);
-  drawCenteredTextTop(p1, es ? 'Mejoras' : 'Upgrades', upgX, y + 4, upgW, fontBold, 8.5);
+  // Stronghold Upgrades
   const upgList = STRONGHOLD_UPGRADES.filter((u) => u.factionId === warband.factionId);
   const upg1 = upgList.find((u) => u.id === warband.strongholdUpgradeIds[0]);
   const upg2 = upgList.find((u) => u.id === warband.strongholdUpgradeIds[1]);
-
-  drawBox(p1, upgX, y + 16, upgW, 56, COL_CARD_BG);
-  drawTextTop(p1, es ? '1.ª Mejora:' : '1st Upgrade:', upgX + 6, y + 20, fontBold, 8.5);
   if (upg1) {
-    drawTextTop(p1, loc(upg1.name), upgX + 6, y + 32, fontBold, 8.5, COL_ACCENT);
-    wrapText(upg1.ruleDescription, fontRegular, 7, upgW - 12)
-      .slice(0, 2)
-      .forEach((ln, i) => drawTextTop(p1, ln, upgX + 6, y + 43 + i * 9, fontRegular, 7, COL_MUTED));
+    drawTextTop(p1, loc(upg1.name), 350, 315, fontBold, 8.5, COL_ACCENT);
+    wrapText(upg1.ruleDescription, fontRegular, 6.8, 128)
+      .slice(0, 3)
+      .forEach((ln, i) => drawTextTop(p1, ln, 350, 326 + i * 8.5, fontRegular, 6.8, COL_MUTED));
   }
-
-  drawBox(p1, upgX, y + 72, upgW, 56, COL_CARD_BG);
-  drawTextTop(p1, es ? '2.ª Mejora:' : '2nd Upgrade:', upgX + 6, y + 76, fontBold, 8.5);
   if (upg2) {
-    drawTextTop(p1, loc(upg2.name), upgX + 6, y + 88, fontBold, 8.5, COL_ACCENT);
-    wrapText(upg2.ruleDescription, fontRegular, 7, upgW - 12)
-      .slice(0, 2)
-      .forEach((ln, i) => drawTextTop(p1, ln, upgX + 6, y + 99 + i * 9, fontRegular, 7, COL_MUTED));
+    drawTextTop(p1, loc(upg2.name), 350, 371, fontBold, 8.5, COL_ACCENT);
+    wrapText(upg2.ruleDescription, fontRegular, 6.8, 128)
+      .slice(0, 3)
+      .forEach((ln, i) => drawTextTop(p1, ln, 350, 382 + i * 8.5, fontRegular, 6.8, COL_MUTED));
   }
 
-  // Tracker column (8 circles)
-  const trX = upgX + upgW;
-  drawBox(p1, trX, y, trackerW, 16, COL_HEADER_BG);
-  drawCenteredTextTop(p1, es ? 'Reg.' : 'Tracker', trX, y + 4, trackerW, fontBold, 7.5, COL_WHITE);
-  drawBox(p1, trX, y + 16, trackerW, shH - 16, COL_CARD_BG);
-  for (let i = 0; i < 8; i++) {
-    drawCircleTop(p1, trX + trackerW / 2, y + 26 + i * 13, 4.3, i < warband.battlesFought);
+  // Stronghold Tracker circles (8 circles)
+  const trackerCount = Math.min(8, warband.battlesFought);
+  for (let i = 0; i < trackerCount; i++) {
+    drawDotTop(p1, 528.5, 309 + i * 13.5, 3.6, COL_ACCENT);
   }
-  y += shH + 12;
 
-  // Holdings Section (5 rows)
-  drawBox(p1, MARGIN, y, CONTENT_W, 24, COL_CARD_BG);
-  drawCenteredTextTop(p1, es ? 'Posesiones' : 'Holdings', MARGIN, y + 5, CONTENT_W, fontSerifBold, 14);
-  y += 24;
-
-  const hCols = [145, 95, 75, CONTENT_W - 315];
-  const hHeaders = es
-    ? ['Nombre de la Posesión', 'Tipo', 'Ingresos', 'Notas']
-    : ['Holding Name', 'Type', 'Income', 'Notes'];
-  let hx = MARGIN;
-  hHeaders.forEach((hd, idx) => {
-    drawBox(p1, hx, y, hCols[idx], 20, COL_SUBHEADER_BG);
-    drawCenteredTextTop(p1, hd, hx, y + 6, hCols[idx], fontBold, 8.5);
-    hx += hCols[idx];
-  });
-  y += 20;
-
+  // Holdings rows (1-5)
+  const holdingRowY = [511, 543, 574.5, 606, 638];
   for (let i = 0; i < 5; i++) {
     const owned = warband.holdings[i];
     const tpl = owned ? HOLDINGS.find((h) => h.id === owned.holdingId) : undefined;
-    const rowH = 30;
-    let cx = MARGIN;
-    hCols.forEach((cw) => {
-      drawBox(p1, cx, y, cw, rowH, COL_CARD_BG);
-      cx += cw;
-    });
-    drawTextTop(p1, `${i + 1}.`, MARGIN + 5, y + 10, fontBold, 8.5);
-    if (tpl) {
-      drawTextTop(p1, loc(tpl.name), MARGIN + 18, y + 10, fontBold, 8.5);
-      drawTextTop(
-        p1,
-        tpl.isRansack ? (es ? 'Saqueo' : 'Ransack') : es ? 'Posesión' : 'Holding',
-        MARGIN + hCols[0] + 6,
-        y + 10,
-        fontRegular,
-        8
-      );
-      drawTextTop(
-        p1,
-        tpl.incomeFormula ? `${tpl.incomeFormula}${silverUnit}` : '-',
-        MARGIN + hCols[0] + hCols[1] + 6,
-        y + 10,
-        fontRegular,
-        8
-      );
-      const noteText =
-        owned?.notes ||
-        (tpl.specialRule ? `${loc(tpl.specialRule.name)}: ${tpl.specialRule.description}` : tpl.description);
-      const noteLines = wrapText(noteText, fontRegular, 7, hCols[3] - 10);
-      noteLines.slice(0, 2).forEach((ln, li) => {
-        drawTextTop(p1, ln, MARGIN + hCols[0] + hCols[1] + hCols[2] + 5, y + 6 + li * 9, fontRegular, 7, COL_MUTED);
+    if (!tpl) continue;
+    const ry = holdingRowY[i];
+    drawTextTop(p1, loc(tpl.name), 62, ry + 1, fontBold, 8.2, COL_INK);
+    drawTextTop(
+      p1,
+      tpl.isRansack ? (es ? 'Saqueo' : 'Ransack') : es ? 'Posesión' : 'Holding',
+      202,
+      ry + 1,
+      fontRegular,
+      8,
+      COL_INK
+    );
+    const incomeDisplay = tpl.incomeFormula
+      ? es
+        ? tpl.incomeFormula.replace(/\bsilver\b/gi, 'plata')
+        : tpl.incomeFormula
+      : '-';
+    drawTextTop(
+      p1,
+      incomeDisplay,
+      355,
+      ry + 1,
+      fontRegular,
+      8,
+      COL_INK
+    );
+    const noteText =
+      owned?.notes ||
+      (tpl.specialRule
+        ? `${loc(tpl.specialRule.name)}: ${tpl.specialRule.description}`
+        : tpl.description);
+    wrapText(noteText, fontRegular, 6.8, 118)
+      .slice(0, 3)
+      .forEach((ln, li) => {
+        drawTextTop(p1, ln, 428, ry - 4 + li * 8.2, fontRegular, 6.8, COL_MUTED);
       });
-    }
-    y += rowH;
   }
-  y += 12;
 
-  // Notes... box (remaining height)
-  const notesH = Math.max(85, PAGE_H - MARGIN - y);
-  drawBox(p1, MARGIN, y, CONTENT_W, notesH);
-  drawTextTop(p1, es ? 'Notas...' : 'Notes...', MARGIN + 10, y + 7, fontSerifBold, 13);
-  const noteText = warband.notes?.trim() || '';
-  if (noteText) {
-    wrapText(noteText, fontRegular, 8.5, CONTENT_W - 20)
-      .slice(0, Math.floor((notesH - 28) / 11))
+  // Notes
+  if (warband.notes?.trim()) {
+    wrapText(warband.notes.trim(), fontRegular, 8.5, 480)
+      .slice(0, 8)
       .forEach((ln, idx) => {
-        drawTextTop(p1, ln, MARGIN + 10, y + 26 + idx * 11, fontRegular, 8.5, COL_INK);
+        drawTextTop(p1, ln, 56, 712 + idx * 10.5, fontRegular, 8.5, COL_INK);
       });
   }
 
   // ===========================================================================
-  // FIGHTER PAGES (5 fighters per page, matching roster template)
+  // PAGES 2-4: OFFICIAL FIGHTER CARDS (5 per page)
   // ===========================================================================
-  const drawFighterCard = (page: PDFPage, f: OwnedFighter | null, topY: number) => {
-    const cardH = 148;
-    drawBox(page, MARGIN, topY, CONTENT_W, cardH);
+  const drawFighterSlot = (page: PDFPage, f: OwnedFighter | null, slot: number) => {
+    const dy = slot * 150;
 
-    const leftW = 212;
-    const midW = 54;
-    const rightW = CONTENT_W - leftW - midW;
+    if (es) {
+      // Translate English labels inside this fighter card
+      coverRect(page, 46, 44 + dy, 38, 14, COL_WHITE);
+      drawTextTop(page, 'Nombre:', 48, 46 + dy, fontBold, 8.5, COL_INK);
+      coverRect(page, 46, 61 + dy, 28, 12, COL_WHITE);
+      drawTextTop(page, 'Tipo:', 48, 62 + dy, fontBold, 8, COL_INK);
 
-    // Top-left: Name & Type
-    drawBox(page, MARGIN, topY, leftW, 42, COL_CARD_BG);
-    const tpl = f ? getTemplate(f.templateId) : undefined;
-    drawTextTop(page, es ? 'Nombre:' : 'Name:', MARGIN + 6, topY + 5, fontBold, 8.5);
-    if (f && tpl) {
-      drawTextTop(
-        page,
-        f.customName || loc(tpl.name),
-        MARGIN + (es ? 48 : 40),
-        topY + 5,
-        fontBold,
-        9,
-        COL_ACCENT
-      );
-    }
-    drawTextTop(page, es ? 'Tipo:' : 'Type:', MARGIN + 6, topY + 20, fontBold, 8);
-    if (f && tpl) {
-      drawTextTop(
-        page,
-        `${loc(tpl.name)} (${loc(tpl.role)})`,
-        MARGIN + (es ? 34 : 32),
-        topY + 20,
-        fontRegular,
-        8,
-        COL_MUTED
-      );
-    }
+      coverRect(page, 278, 46 + dy, 30, 12, COL_WHITE);
+      drawTextTop(page, 'Coste:', 280, 47 + dy, fontBold, 8, COL_INK);
+      coverRect(page, 278, 87 + dy, 26, 12, COL_WHITE);
+      drawTextTop(page, 'EXP:', 280, 88 + dy, fontBold, 8, COL_INK);
 
-    // Stats bar
-    const statsY = topY + 42;
-    const statLabels = es
-      ? ['Mov.', 'Filo', 'Arco', 'Arm.', 'Ini.', 'Vol.', 'Vid.']
-      : ['Mv', 'Bl', 'Bw', 'Ar', 'In', 'Wl', 'Lf'];
-    const sw = leftW / 7;
-    const eff = f ? getEffectiveStats(f) : null;
-    const statVals = eff
-      ? [
-          eff.move,
-          eff.blade ? `${eff.blade}+` : '-',
-          eff.bow ? `${eff.bow}+` : '-',
-          eff.armour ? `${eff.armour}+` : '-',
-          String(eff.initiative),
-          String(eff.willpower),
-          String(eff.life),
-        ]
-      : ['', '', '', '', '', '', ''];
+      coverRect(page, 338, 46 + dy, 165, 13, COL_WHITE);
+      drawTextTop(page, 'Equipo, Hechizos, Habilidades, Heridas:', 340, 47 + dy, fontBold, 7.5, COL_INK);
 
-    statLabels.forEach((lbl, idx) => {
-      const sx = MARGIN + idx * sw;
-      drawBox(page, sx, statsY, sw, 14, COL_HEADER_BG);
-      drawCenteredTextTop(page, lbl, sx, statsY + 3, sw, fontBold, 7.5, COL_WHITE);
-      drawBox(page, sx, statsY + 14, sw, 17, COL_CARD_BG);
-      drawCenteredTextTop(page, statVals[idx], sx, statsY + 18, sw, fontBold, 8.5, COL_INK);
-    });
+      // Stats dark bar
+      coverRect(page, 52, 95 + dy, 220, 16, COL_DARK);
+      const esStats = ['Mov', 'Filo', 'Arco', 'Arm', 'Ini', 'Vol', 'Vid'];
+      const statCenters = [68, 105, 138, 171, 200, 230, 261];
+      esStats.forEach((lbl, idx) => {
+        drawCenteredTextTop(page, lbl, statCenters[idx] - 14, 98 + dy, 28, fontBold, 7.8, COL_WHITE);
+      });
 
-    // Cost & Exp boxes
-    const midX = MARGIN + leftW;
-    drawBox(page, midX, topY, midW, 36.5, COL_CARD_BG);
-    drawTextTop(page, es ? 'Coste:' : 'Cost:', midX + 4, topY + 4, fontBold, 7.5);
-    if (f) {
-      drawCenteredTextTop(
-        page,
-        `${getFighterTotalCost(f, warband)}${silverUnit}`,
-        midX,
-        topY + 17,
-        midW,
-        fontBold,
-        9.5,
-        COL_ACCENT
-      );
+      // Weapon table header
+      coverRect(page, 48, 129 + dy, 435, 14, COL_SUBHEADER);
+      drawCenteredTextTop(page, 'Arma', 48, 132 + dy, 95, fontBold, 7.8, COL_INK);
+      drawCenteredTextTop(page, 'Alc', 143, 132 + dy, 33, fontBold, 7.8, COL_INK);
+      drawCenteredTextTop(page, 'Atq', 176, 132 + dy, 32, fontBold, 7.8, COL_INK);
+      drawCenteredTextTop(page, 'Perf', 208, 132 + dy, 34, fontBold, 7.8, COL_INK);
+      drawCenteredTextTop(page, 'Daño', 242, 132 + dy, 36, fontBold, 7.8, COL_INK);
+      drawCenteredTextTop(page, 'Crít', 278, 132 + dy, 34, fontBold, 7.8, COL_INK);
+      drawCenteredTextTop(page, 'Rasgos del Arma', 312, 132 + dy, 170, fontBold, 7.8, COL_INK);
+
+      // Black Rot dark label
+      coverRect(page, 502, 126 + dy, 46, 18, COL_DARK);
+      drawCenteredTextTop(page, 'Putref.', 502, 130 + dy, 46, fontBold, 7.2, COL_WHITE);
     }
 
-    drawBox(page, midX, topY + 36.5, midW, 36.5, COL_CARD_BG);
-    drawTextTop(page, es ? 'EXP:' : 'Exp:', midX + 4, topY + 40.5, fontBold, 7.5);
-    if (f) {
-      const rank = getFighterRank(f.experience);
-      drawCenteredTextTop(
-        page,
-        `${f.experience} (R${rank})`,
-        midX,
-        topY + 53.5,
-        midW,
-        fontBold,
-        8.5,
-        COL_INK
-      );
-    }
+    if (!f) return;
+    const tpl = getTemplate(f.templateId);
+    if (!tpl) return;
 
-    // Wargear, Spells, Skills, Injuries box
-    const rightX = midX + midW;
-    drawBox(page, rightX, topY, rightW, 73, COL_CARD_BG);
+    // Name & Type
+    drawTextTop(page, f.customName || loc(tpl.name), 88, 46 + dy, fontBold, 9.5, COL_ACCENT);
     drawTextTop(
       page,
-      es
-        ? 'Equipo, Hechizos, Habilidades, Heridas, etc.:'
-        : 'Wargear, Spells, Skills, Injuries, etc:',
-      rightX + 6,
-      topY + 4,
-      fontBold,
-      7.5
+      `${loc(tpl.name)} (${loc(tpl.role)})`,
+      75,
+      62 + dy,
+      fontRegular,
+      8,
+      COL_MUTED
     );
-    if (f && tpl) {
-      const parts: string[] = [];
-      if (f.armourId && ARMOURS[f.armourId]) parts.push(loc(ARMOURS[f.armourId].name));
-      if (f.itemIds.length > 0) {
-        parts.push(f.itemIds.map((id) => loc(ITEMS[id]?.name ?? id)).join(', '));
-      }
-      if (f.skillIds.length > 0) {
-        const skNames = f.skillIds.map((id) => {
-          const sk = SKILLS.find((s) => s.id === id);
-          return sk ? loc(sk.name) : id;
-        });
-        parts.push(`${es ? 'Hab.' : 'Skills'}: ${skNames.join(', ')}`);
-      }
-      if (f.signatureSpellIds.length > 0) {
-        const spNames = f.signatureSpellIds.map((id) => {
-          const sp = allSpells.find((s) => s.id === id);
-          return sp ? loc(sp.name) : id;
-        });
-        parts.push(`${es ? 'Hech.' : 'Spells'}: ${spNames.join(', ')}`);
-      }
-      if (f.injuries.length > 0) {
-        parts.push(
-          `${es ? 'Heridas' : 'Injuries'}: ${f.injuries
-            .map((inj) => `${loc(inj.name)}${inj.permanent ? (es ? ' (Perm.)' : ' (Perm)') : ''}`)
-            .join(', ')}`
-        );
-      }
-      const infoLines = wrapText(parts.join(' · '), fontRegular, 7.2, rightW - 12);
-      infoLines.slice(0, 5).forEach((ln, idx) => {
-        drawTextTop(page, ln, rightX + 6, topY + 16 + idx * 10.5, fontRegular, 7.2, COL_INK);
-      });
-    }
 
-    // Weapon Table (bottom) + Black Rot tracker
-    const wTop = topY + 73;
-    const rotW = 54;
-    const wtW = CONTENT_W - rotW;
-    const wCols = [108, 32, 28, 28, 32, 34, wtW - 262];
-    const wHeaders = es
-      ? ['Arma', 'Alc.', 'Atq.', 'Perf.', 'Daño', 'Crít.', 'Rasgos del Arma']
-      : ['Weapon', 'Rng', 'Atk', 'Rnd', 'Dmg', 'Crit', 'Weapon Traits'];
-
-    let wx = MARGIN;
-    wHeaders.forEach((hd, idx) => {
-      drawBox(page, wx, wTop, wCols[idx], 15, COL_SUBHEADER_BG);
-      drawCenteredTextTop(page, hd, wx, wTop + 4, wCols[idx], fontBold, 7.5);
-      wx += wCols[idx];
+    // Stats values
+    const eff = getEffectiveStats(f);
+    const statVals = [
+      eff.move,
+      eff.blade ? `${eff.blade}+` : '-',
+      eff.bow ? `${eff.bow}+` : '-',
+      eff.armour ? `${eff.armour}+` : '-',
+      String(eff.initiative),
+      String(eff.willpower),
+      String(eff.life),
+    ];
+    const statCenters = [68, 105, 138, 171, 200, 230, 261];
+    statVals.forEach((val, idx) => {
+      drawCenteredTextTop(page, val, statCenters[idx] - 14, 113 + dy, 28, fontBold, 8.8, COL_INK);
     });
 
-    const weapons = f
-      ? [
-          ...getFighterDisplayMeleeWeapons(f).map((w) => ({ ...w, range: '-' })),
-          ...(f.rangedId && RANGED_WEAPONS[f.rangedId] ? [RANGED_WEAPONS[f.rangedId]] : []),
-        ]
-      : [];
+    // Cost & Exp
+    drawCenteredTextTop(
+      page,
+      `${getFighterTotalCost(f, warband)}${silverUnit}`,
+      280,
+      63 + dy,
+      48,
+      fontBold,
+      10,
+      COL_ACCENT
+    );
+    const rank = getFighterRank(f.experience);
+    drawCenteredTextTop(
+      page,
+      `${f.experience} (R${rank})`,
+      280,
+      103 + dy,
+      48,
+      fontBold,
+      8.5,
+      COL_INK
+    );
 
-    for (let r = 0; r < 3; r++) {
-      const ry = wTop + 15 + r * 20;
-      const wp = weapons[r];
-      let cx = MARGIN;
-      wCols.forEach((cw) => {
-        drawBox(page, cx, ry, cw, 20, COL_CARD_BG);
-        cx += cw;
+    // Wargear, Spells, Skills, Injuries
+    const parts: string[] = [];
+    if (f.armourId && ARMOURS[f.armourId]) parts.push(loc(ARMOURS[f.armourId].name));
+    if (f.itemIds.length > 0) {
+      parts.push(f.itemIds.map((id) => loc(ITEMS[id]?.name ?? id)).join(', '));
+    }
+    if (f.skillIds.length > 0) {
+      const skNames = f.skillIds.map((id) => {
+        const sk = SKILLS.find((s) => s.id === id);
+        return sk ? loc(sk.name) : id;
       });
-      if (wp) {
-        drawTextTop(page, loc(wp.name), MARGIN + 4, ry + 6, fontBold, 7.3);
-        drawCenteredTextTop(page, wp.range || '-', MARGIN + wCols[0], ry + 6, wCols[1], fontRegular, 7.3);
-        drawCenteredTextTop(page, wp.attacks, MARGIN + wCols[0] + wCols[1], ry + 6, wCols[2], fontRegular, 7.3);
-        drawCenteredTextTop(page, wp.rend, MARGIN + wCols[0] + wCols[1] + wCols[2], ry + 6, wCols[3], fontRegular, 7.3);
-        drawCenteredTextTop(page, wp.damage, MARGIN + wCols[0] + wCols[1] + wCols[2] + wCols[3], ry + 6, wCols[4], fontRegular, 7.3);
-        drawCenteredTextTop(page, wp.critDamage, MARGIN + wCols[0] + wCols[1] + wCols[2] + wCols[3] + wCols[4], ry + 6, wCols[5], fontRegular, 7.3);
-        const traitStr = wp.traits.map((tr) => locTr(tr)).join(', ');
-        const tLines = wrapText(traitStr, fontRegular, 6.8, wCols[6] - 8);
-        tLines.slice(0, 2).forEach((ln, li) => {
-          drawTextTop(page, ln, MARGIN + wCols[0] + wCols[1] + wCols[2] + wCols[3] + wCols[4] + wCols[5] + 4, ry + 3 + li * 8.5, fontRegular, 6.8, COL_MUTED);
+      parts.push(`${es ? 'Hab.' : 'Skills'}: ${skNames.join(', ')}`);
+    }
+    if (f.signatureSpellIds.length > 0) {
+      const spNames = f.signatureSpellIds.map((id) => {
+        const sp = allSpells.find((s) => s.id === id);
+        return sp ? loc(sp.name) : id;
+      });
+      parts.push(`${es ? 'Hech.' : 'Spells'}: ${spNames.join(', ')}`);
+    }
+    if (f.injuries.length > 0) {
+      parts.push(
+        `${es ? 'Heridas' : 'Injuries'}: ${f.injuries
+          .map((inj) => `${loc(inj.name)}${inj.permanent ? (es ? ' (Perm.)' : ' (Perm)') : ''}`)
+          .join(', ')}`
+      );
+    }
+    if (parts.length > 0) {
+      wrapText(parts.join(' · '), fontRegular, 7.2, 204)
+        .slice(0, 6)
+        .forEach((ln, idx) => {
+          drawTextTop(page, ln, 340, 61 + dy + idx * 9.5, fontRegular, 7.2, COL_INK);
         });
-      }
     }
 
-    // Black Rot box (4 circles per v1.21)
-    const rotX = MARGIN + wtW;
-    drawBox(page, rotX, wTop, rotW, 15, COL_HEADER_BG);
-    drawCenteredTextTop(page, es ? 'Putref. N.' : 'Black Rot', rotX, wTop + 4, rotW, fontBold, 7.2, COL_WHITE);
-    drawBox(page, rotX, wTop + 15, rotW, 60, COL_CARD_BG);
-    const rotCount = f?.blackRot ?? 0;
-    for (let c = 0; c < 4; c++) {
-      drawCircleTop(page, rotX + rotW / 2, wTop + 25 + c * 13, 4.3, c < rotCount);
+    // Weapons (up to 3 rows)
+    const weapons = [
+      ...getFighterDisplayMeleeWeapons(f).map((w) => ({ ...w, range: '-' })),
+      ...(f.rangedId && RANGED_WEAPONS[f.rangedId] ? [RANGED_WEAPONS[f.rangedId]] : []),
+    ];
+    for (let r = 0; r < Math.min(3, weapons.length); r++) {
+      const wp = weapons[r];
+      const ry = 148 + dy + r * 12.2;
+      drawTextTop(page, loc(wp.name), 50, ry, fontBold, 7, COL_INK);
+      drawCenteredTextTop(page, wp.range || '-', 143, ry, 33, fontRegular, 7, COL_INK);
+      drawCenteredTextTop(page, wp.attacks, 176, ry, 32, fontRegular, 7, COL_INK);
+      drawCenteredTextTop(page, wp.rend, 208, ry, 34, fontRegular, 7, COL_INK);
+      drawCenteredTextTop(page, wp.damage, 242, ry, 36, fontRegular, 7, COL_INK);
+      drawCenteredTextTop(page, wp.critDamage, 278, ry, 34, fontRegular, 7, COL_INK);
+      const traitStr = wp.traits.map((tr) => locTr(tr)).join(', ');
+      const tLine = wrapText(traitStr, fontRegular, 6.5, 170)[0] ?? '';
+      drawTextTop(page, tLine, 315, ry, fontRegular, 6.5, COL_MUTED);
+    }
+
+    // Black Rot circles (official template has 3 circles on the right; if 4, draw 4th indicator)
+    const rotCentersY = [148.5, 161, 173.5];
+    for (let c = 0; c < Math.min(3, f.blackRot); c++) {
+      drawDotTop(page, 525, rotCentersY[c] + dy, 3.6, COL_ACCENT);
+    }
+    if (f.blackRot >= 4) {
+      drawTextTop(page, '4/4', 518, 179 + dy, fontBold, 6.5, COL_ACCENT);
     }
   };
 
-  const totalFighterPages = Math.max(1, Math.ceil(warband.fighters.length / 5));
-  for (let p = 0; p < totalFighterPages; p++) {
-    const fp = doc.addPage([PAGE_W, PAGE_H]);
-    fp.drawRectangle({ x: 0, y: 0, width: PAGE_W, height: PAGE_H, color: COL_PARCHMENT });
+  // Fill pages 2..4 (up to 15 fighters, matching the 3 fighter pages in the official PDF)
+  for (let pIdx = 1; pIdx < pages.length; pIdx++) {
+    const fp = pages[pIdx];
     for (let slot = 0; slot < 5; slot++) {
-      const f = warband.fighters[p * 5 + slot] ?? null;
-      drawFighterCard(fp, f, MARGIN + slot * 158);
+      const f = warband.fighters[(pIdx - 1) * 5 + slot] ?? null;
+      drawFighterSlot(fp, f, slot);
     }
   }
 
