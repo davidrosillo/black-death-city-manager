@@ -351,6 +351,7 @@ export interface FighterBattleState {
   enemiesTakenDown: number;
   battleGroup: number;
   inReserve?: boolean;
+  delayed?: boolean;
 }
 
 export type BattleActionSnapshot = Omit<ActiveBattleState, 'actionHistory' | 'roundHistory'>;
