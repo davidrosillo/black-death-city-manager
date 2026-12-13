@@ -1,0 +1,87 @@
+import type { Warband } from '../types/game';
+
+function toBase64Url(bytes: Uint8Array): string {
+  let bin = '';
+  for (let i = 0; i < bytes.length; i++) {
+    bin += String.fromCharCode(bytes[i]);
+  }
+  return btoa(bin).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+}
+
+function fromBase64Url(str: string): Uint8Array {
+  const b64 = str.replace(/-/g, '+').replace(/_/g, '/');
+  const pad = b64.length % 4 === 0 ? '' : '='.repeat(4 - (b64.length % 4));
+  const bin = atob(b64 + pad);
+  const bytes = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) {
+    bytes[i] = bin.charCodeAt(i);
+  }
+  return bytes;
+}
+
+/**
+ * Strips transient active battle/aftermath state and creates a clean shareable snapshot.
+ */
+function buildSharePayload(warband: Warband): Warband {
+  return {
+    ...warband,
+    activeBattle: null,
+    activeAftermath: null,
+  };
+}
+
+export async function encodeWarbandShareLink(warband: Warband, origin?: string): Promise<string> {
+  const json = JSON.stringify(buildSharePayload(warband));
+  const rawBytes = new TextEncoder().encode(json);
+
+  let param: string;
+  if (typeof CompressionStream !== 'undefined') {
+    const cs = new CompressionStream('deflate-raw');
+    const writer = cs.writable.getWriter();
+    await writer.write(rawBytes);
+    await writer.close();
+    const compressed = new Uint8Array(await new Response(cs.readable).arrayBuffer());
+    param = `z1.${toBase64Url(compressed)}`;
+  } else {
+    param = `p1.${toBase64Url(rawBytes)}`;
+  }
+
+  const base =
+    origin ||
+    (typeof window !== 'undefined' ? `${window.location.origin}${window.location.pathname}` : 'https://bdc.palanka.org/');
+  const url = new URL(base);
+  url.searchParams.set('warband', param);
+  return url.toString();
+}
+
+export async function decodeWarbandFromParam(param: string): Promise<Warband> {
+  if (!param) throw new Error('Empty warband parameter');
+
+  let jsonBytes: Uint8Array;
+  if (param.startsWith('z1.')) {
+    const compressed = fromBase64Url(param.slice(3));
+    if (typeof DecompressionStream === 'undefined') {
+      throw new Error('Browser does not support DecompressionStream');
+    }
+    const ds = new DecompressionStream('deflate-raw');
+    const writer = ds.writable.getWriter();
+    await writer.write(new Uint8Array(compressed));
+    await writer.close();
+    jsonBytes = new Uint8Array(await new Response(ds.readable).arrayBuffer());
+  } else if (param.startsWith('p1.')) {
+    jsonBytes = fromBase64Url(param.slice(3));
+  } else {
+    throw new Error('Unsupported warband link format');
+  }
+
+  const parsed = JSON.parse(new TextDecoder().decode(jsonBytes)) as Warband;
+  if (!parsed || typeof parsed !== 'object' || !parsed.name || !parsed.factionId || !Array.isArray(parsed.fighters)) {
+    throw new Error('Invalid warband data in link');
+  }
+  return {
+    ...parsed,
+    id: `wb_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
+    activeBattle: null,
+    activeAftermath: null,
+  };
+}

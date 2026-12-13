@@ -12,6 +12,7 @@ import { useI18n, type Language } from './i18n';
 import type { ActiveAftermathState, Warband } from './types/game';
 import { calculateWarbandRating } from './utils/rulesEngine';
 import { loadAppState, saveAppState, type AppStorageState } from './utils/storage';
+import { decodeWarbandFromParam } from './utils/warbandShareLink';
 
 type MainTab = 'roster' | 'battle' | 'campaign' | 'reference';
 type ThemePreference = 'system' | 'light' | 'dark';
@@ -22,8 +23,10 @@ interface BeforeInstallPromptEvent extends Event {
 }
 
 export const App: React.FC = () => {
-  const { lang, setLang, t } = useI18n();
+  const { lang, setLang, t, loc } = useI18n();
   const [appState, setAppState] = useState<AppStorageState>(() => loadAppState());
+  const [sharedWarband, setSharedWarband] = useState<Warband | null>(null);
+  const [sharedLinkError, setSharedLinkError] = useState<string | null>(null);
   const [activeTab, setActiveTab] = useState<MainTab>(() => {
     try {
       const saved = localStorage.getItem('bdc_active_tab_v1') as MainTab | null;
@@ -103,6 +106,27 @@ export const App: React.FC = () => {
   useEffect(() => {
     saveAppState(appState);
   }, [appState]);
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const params = new URLSearchParams(window.location.search);
+    const wbParam = params.get('warband');
+    if (!wbParam) return;
+    decodeWarbandFromParam(wbParam)
+      .then((wb) => {
+        setSharedWarband(wb);
+      })
+      .catch((err) => {
+        setSharedLinkError(err instanceof Error ? err.message : 'Invalid shared link');
+      });
+  }, []);
+
+  const clearSharedUrlParam = () => {
+    if (typeof window === 'undefined') return;
+    const url = new URL(window.location.href);
+    url.searchParams.delete('warband');
+    window.history.replaceState({}, '', url.toString());
+  };
 
   useEffect(() => {
     try {
@@ -424,6 +448,85 @@ export const App: React.FC = () => {
 
           <div className="card-elevated small muted">{t('autoSaveNote')}</div>
         </div>
+      </ModalDialog>
+
+      {/* Shared Warband Link Import Modal */}
+      <ModalDialog
+        open={Boolean(sharedWarband || sharedLinkError)}
+        onClose={() => {
+          setSharedWarband(null);
+          setSharedLinkError(null);
+          clearSharedUrlParam();
+        }}
+        title={lang === 'es' ? 'Banda Compartida por Enlace' : 'Shared Warband Link'}
+        footer={
+          sharedWarband ? (
+            <>
+              <button
+                type="button"
+                className="btn"
+                onClick={() => {
+                  setSharedWarband(null);
+                  clearSharedUrlParam();
+                }}
+              >
+                {t('cancel')}
+              </button>
+              <button
+                type="button"
+                className="btn btn-primary"
+                onClick={() => {
+                  setAppState((prev) => ({
+                    ...prev,
+                    warbands: [...prev.warbands, sharedWarband],
+                    activeWarbandId: sharedWarband.id,
+                  }));
+                  setSharedWarband(null);
+                  setActiveTab('roster');
+                  clearSharedUrlParam();
+                }}
+              >
+                {lang === 'es' ? 'Importar a mis Bandas' : 'Import into My Warbands'}
+              </button>
+            </>
+          ) : (
+            <button
+              type="button"
+              className="btn"
+              onClick={() => {
+                setSharedLinkError(null);
+                clearSharedUrlParam();
+              }}
+            >
+              {t('close')}
+            </button>
+          )
+        }
+      >
+        {sharedWarband ? (
+          <div className="stack">
+            <p className="small muted">
+              {lang === 'es'
+                ? 'Has recibido una banda compartida mediante enlace web. ¿Quieres importarla a tu lista?'
+                : 'You received a warband via a web link. Do you want to import it into your roster?'}
+            </p>
+            <div className="card-elevated stack">
+              <strong>{sharedWarband.name}</strong>
+              <div className="small muted">
+                {loc(sharedWarband.factionId)} · {sharedWarband.fighters.length}{' '}
+                {lang === 'es' ? 'guerreros' : 'fighters'} · {lang === 'es' ? 'VB' : 'WR'}{' '}
+                {calculateWarbandRating(sharedWarband)} · {sharedWarband.silver}
+                {lang === 'es' ? 'p' : 's'}
+              </div>
+            </div>
+          </div>
+        ) : (
+          <p className="small" style={{ color: 'var(--danger)' }}>
+            {lang === 'es'
+              ? `No se pudo leer el enlace de banda compartida (${sharedLinkError}).`
+              : `Could not read shared warband link (${sharedLinkError}).`}
+          </p>
+        )}
       </ModalDialog>
     </div>
   );

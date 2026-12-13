@@ -10,6 +10,7 @@ import {
   Download,
   Edit3,
   FileText,
+  Link2,
   MessageSquare,
   Plus,
   Share2,
@@ -25,6 +26,7 @@ import { STASH_ITEM_DETAILS } from '../data/campaignAndScenarios';
 import { useI18n } from '../i18n';
 import { generateWarbandRosterPdf } from '../utils/rosterPdfExport';
 import { formatWarbandRosterText } from '../utils/rosterTextExport';
+import { encodeWarbandShareLink } from '../utils/warbandShareLink';
 import { DicePromptModal, type DicePromptRequest } from './DicePromptModal';
 import type { FactionId, FighterRole, OwnedFighter, Warband } from '../types/game';
 import {
@@ -87,6 +89,8 @@ export const RosterView: React.FC<RosterViewProps> = ({
   const [showShareModal, setShowShareModal] = useState(false);
   const [shareTextValue, setShareTextValue] = useState('');
   const [shareCopied, setShareCopied] = useState(false);
+  const [shareLinkValue, setShareLinkValue] = useState('');
+  const [shareLinkCopied, setShareLinkCopied] = useState(false);
   const [dicePrompt, setDicePrompt] = useState<DicePromptRequest | null>(null);
 
   const [newName, setNewName] = useState('');
@@ -292,10 +296,18 @@ export const RosterView: React.FC<RosterViewProps> = ({
             <button
               type="button"
               className="btn"
-              onClick={() => {
+              onClick={async () => {
                 setShareTextValue(formatWarbandRosterText(activeWarband, lang));
                 setShareCopied(false);
+                setShareLinkCopied(false);
+                setShareLinkValue('');
                 setShowShareModal(true);
+                try {
+                  const link = await encodeWarbandShareLink(activeWarband);
+                  setShareLinkValue(link);
+                } catch {
+                  setShareLinkValue('');
+                }
               }}
               title={t('shareText')}
               aria-label={t('shareText')}
@@ -1184,11 +1196,11 @@ export const RosterView: React.FC<RosterViewProps> = ({
         </div>
       </ModalDialog>
 
-      {/* Share Warband Text Modal */}
+      {/* Share Warband Modal (Web Link & Text) */}
       <ModalDialog
         open={showShareModal}
         onClose={() => setShowShareModal(false)}
-        title={t('shareText')}
+        title={lang === 'es' ? 'Compartir Banda' : 'Share Warband'}
         footer={
           <div className="row-between" style={{ width: '100%' }}>
             <div className="row-wrap">
@@ -1201,6 +1213,7 @@ export const RosterView: React.FC<RosterViewProps> = ({
                       await navigator.share({
                         title: activeWarband.name,
                         text: shareTextValue,
+                        url: shareLinkValue || undefined,
                       });
                     } catch {
                       // User cancelled native share
@@ -1212,7 +1225,7 @@ export const RosterView: React.FC<RosterViewProps> = ({
               )}
               <a
                 className="btn"
-                href={`https://wa.me/?text=${encodeURIComponent(shareTextValue)}`}
+                href={`https://wa.me/?text=${encodeURIComponent(shareLinkValue ? `${activeWarband.name}\n${shareLinkValue}` : shareTextValue)}`}
                 target="_blank"
                 rel="noopener noreferrer"
               >
@@ -1220,7 +1233,7 @@ export const RosterView: React.FC<RosterViewProps> = ({
               </a>
               <a
                 className="btn"
-                href={`sms:?body=${encodeURIComponent(shareTextValue)}`}
+                href={`sms:?body=${encodeURIComponent(shareLinkValue ? `${activeWarband.name}: ${shareLinkValue}` : shareTextValue)}`}
               >
                 SMS
               </a>
@@ -1257,13 +1270,56 @@ export const RosterView: React.FC<RosterViewProps> = ({
         }
       >
         <div className="stack">
+          <div className="card-elevated stack">
+            <div className="row-between">
+              <strong className="small">
+                <Link2 size={14} aria-hidden="true" style={{ verticalAlign: 'middle', marginRight: '0.3rem' }} />
+                {lang === 'es' ? 'Enlace Web (para importar en otro dispositivo)' : 'Web Link (import on another device)'}
+              </strong>
+            </div>
+            <div className="row-wrap" style={{ flexWrap: 'nowrap' }}>
+              <input
+                type="text"
+                readOnly
+                value={shareLinkValue || (lang === 'es' ? 'Generando enlace...' : 'Generating link...')}
+                onFocus={(e) => e.currentTarget.select()}
+                style={{ flex: 1, fontSize: '0.78rem' }}
+              />
+              <button
+                type="button"
+                className="btn btn-sm btn-primary"
+                disabled={!shareLinkValue}
+                onClick={async () => {
+                  if (!shareLinkValue) return;
+                  try {
+                    await navigator.clipboard.writeText(shareLinkValue);
+                    setShareLinkCopied(true);
+                    setTimeout(() => setShareLinkCopied(false), 2000);
+                  } catch {
+                    // Fallback ignored
+                  }
+                }}
+              >
+                {shareLinkCopied ? (
+                  <>
+                    <Check size={14} aria-hidden="true" /> {lang === 'es' ? '¡Copiado!' : 'Copied!'}
+                  </>
+                ) : (
+                  <>
+                    <Copy size={14} aria-hidden="true" /> {lang === 'es' ? 'Copiar enlace' : 'Copy Link'}
+                  </>
+                )}
+              </button>
+            </div>
+          </div>
+
           <p className="small muted">
             {lang === 'es'
-              ? 'Copia o envía este resumen de tu banda por WhatsApp, SMS o cualquier aplicación de mensajería:'
-              : 'Copy or send this warband summary via WhatsApp, SMS, or any messaging app:'}
+              ? 'O copia el resumen en texto plano para enviarlo por mensaje:'
+              : 'Or copy the plain-text summary to send via message:'}
           </p>
           <textarea
-            rows={14}
+            rows={11}
             value={shareTextValue}
             onChange={(e) => setShareTextValue(e.target.value)}
             style={{ fontFamily: 'monospace', fontSize: '0.8rem', lineHeight: 1.4 }}
