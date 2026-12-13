@@ -12,7 +12,7 @@ import { useI18n, type Language } from './i18n';
 import type { ActiveAftermathState, Warband } from './types/game';
 import { calculateWarbandRating } from './utils/rulesEngine';
 import { loadAppState, saveAppState, type AppStorageState } from './utils/storage';
-import { decodeWarbandFromParam } from './utils/warbandShareLink';
+import { decodeWarbandFromParam, fetchWarbandFromShortId } from './utils/warbandShareLink';
 
 type MainTab = 'roster' | 'battle' | 'campaign' | 'reference';
 type ThemePreference = 'system' | 'light' | 'dark';
@@ -110,7 +110,16 @@ export const App: React.FC = () => {
   useEffect(() => {
     if (typeof window === 'undefined') return;
     const params = new URLSearchParams(window.location.search);
+    const shortId = params.get('s');
     const wbParam = params.get('warband');
+    if (shortId) {
+      fetchWarbandFromShortId(shortId)
+        .then((wb) => setSharedWarband(wb))
+        .catch((err) =>
+          setSharedLinkError(err instanceof Error ? err.message : 'Invalid shared link')
+        );
+      return;
+    }
     if (!wbParam) return;
     decodeWarbandFromParam(wbParam)
       .then((wb) => {
@@ -124,6 +133,7 @@ export const App: React.FC = () => {
   const clearSharedUrlParam = () => {
     if (typeof window === 'undefined') return;
     const url = new URL(window.location.href);
+    url.searchParams.delete('s');
     url.searchParams.delete('warband');
     window.history.replaceState({}, '', url.toString());
   };

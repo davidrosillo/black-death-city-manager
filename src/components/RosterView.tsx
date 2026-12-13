@@ -25,7 +25,7 @@ import { STASH_ITEM_DETAILS } from '../data/campaignAndScenarios';
 import { useI18n } from '../i18n';
 import { generateWarbandRosterPdf } from '../utils/rosterPdfExport';
 import { formatWarbandRosterText } from '../utils/rosterTextExport';
-import { encodeWarbandShareLink } from '../utils/warbandShareLink';
+import { createShortWarbandLink } from '../utils/warbandShareLink';
 import { DicePromptModal, type DicePromptRequest } from './DicePromptModal';
 import type { FactionId, FighterRole, OwnedFighter, Warband } from '../types/game';
 import {
@@ -302,8 +302,8 @@ export const RosterView: React.FC<RosterViewProps> = ({
                 setShareLinkValue('');
                 setShowShareModal(true);
                 try {
-                  const link = await encodeWarbandShareLink(activeWarband);
-                  setShareLinkValue(link);
+                  const { url } = await createShortWarbandLink(activeWarband);
+                  setShareLinkValue(url);
                 } catch {
                   setShareLinkValue('');
                 }

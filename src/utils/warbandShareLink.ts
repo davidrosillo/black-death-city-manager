@@ -30,6 +30,61 @@ function buildSharePayload(warband: Warband): Warband {
   };
 }
 
+function sanitizeImportedWarband(parsed: Warband): Warband {
+  if (
+    !parsed ||
+    typeof parsed !== 'object' ||
+    !parsed.name ||
+    !parsed.factionId ||
+    !Array.isArray(parsed.fighters)
+  ) {
+    throw new Error('Invalid warband data in link');
+  }
+  return {
+    ...parsed,
+    id: `wb_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
+    activeBattle: null,
+    activeAftermath: null,
+  };
+}
+
+/**
+ * Generates a short Cloudflare KV-backed URL (`https://bdc.palanka.org/?s=abc1234`),
+ * falling back to compressed inline URL (`?warband=z1...`) if offline or unavailable.
+ */
+export async function createShortWarbandLink(warband: Warband): Promise<{ url: string; isShort: boolean }> {
+  const payload = buildSharePayload(warband);
+  try {
+    const res = await fetch('/api/share', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+    });
+    if (res.ok) {
+      const data = (await res.json()) as { id?: string; url?: string };
+      if (data?.url) {
+        return { url: data.url, isShort: true };
+      }
+      if (data?.id && typeof window !== 'undefined') {
+        return { url: `${window.location.origin}/?s=${data.id}`, isShort: true };
+      }
+    }
+  } catch {
+    // Offline or API unavailable -> fall back to inline link
+  }
+  const fallbackUrl = await encodeWarbandShareLink(payload);
+  return { url: fallbackUrl, isShort: false };
+}
+
+export async function fetchWarbandFromShortId(shortId: string): Promise<Warband> {
+  const res = await fetch(`/api/share/${encodeURIComponent(shortId)}`);
+  if (!res.ok) {
+    throw new Error(`Short link not found (${res.status})`);
+  }
+  const parsed = (await res.json()) as Warband;
+  return sanitizeImportedWarband(parsed);
+}
+
 export async function encodeWarbandShareLink(warband: Warband, origin?: string): Promise<string> {
   const json = JSON.stringify(buildSharePayload(warband));
   const rawBytes = new TextEncoder().encode(json);
@@ -79,19 +134,5 @@ export async function decodeWarbandFromParam(param: string): Promise<Warband> {
   }
 
   const parsed = JSON.parse(new TextDecoder().decode(jsonBytes)) as Warband;
-  if (
-    !parsed ||
-    typeof parsed !== 'object' ||
-    !parsed.name ||
-    !parsed.factionId ||
-    !Array.isArray(parsed.fighters)
-  ) {
-    throw new Error('Invalid warband data in link');
-  }
-  return {
-    ...parsed,
-    id: `wb_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
-    activeBattle: null,
-    activeAftermath: null,
-  };
+  return sanitizeImportedWarband(parsed);
 }
