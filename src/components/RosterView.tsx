@@ -11,7 +11,6 @@ import {
   Edit3,
   FileText,
   Link2,
-  MessageSquare,
   Plus,
   Share2,
   Skull,
@@ -1223,20 +1222,6 @@ export const RosterView: React.FC<RosterViewProps> = ({
                   <Share2 size={15} aria-hidden="true" /> {lang === 'es' ? 'Enviar...' : 'Share...'}
                 </button>
               )}
-              <a
-                className="btn"
-                href={`https://wa.me/?text=${encodeURIComponent(shareLinkValue ? `${activeWarband.name}\n${shareLinkValue}` : shareTextValue)}`}
-                target="_blank"
-                rel="noopener noreferrer"
-              >
-                <MessageSquare size={15} aria-hidden="true" /> WhatsApp
-              </a>
-              <a
-                className="btn"
-                href={`sms:?body=${encodeURIComponent(shareLinkValue ? `${activeWarband.name}: ${shareLinkValue}` : shareTextValue)}`}
-              >
-                SMS
-              </a>
             </div>
             <div className="row-wrap">
               <button

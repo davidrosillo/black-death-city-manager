@@ -35,20 +35,25 @@ export async function encodeWarbandShareLink(warband: Warband, origin?: string):
   const rawBytes = new TextEncoder().encode(json);
 
   let param: string;
-  if (typeof CompressionStream !== 'undefined') {
-    const cs = new CompressionStream('deflate-raw');
-    const writer = cs.writable.getWriter();
-    await writer.write(rawBytes);
-    await writer.close();
-    const compressed = new Uint8Array(await new Response(cs.readable).arrayBuffer());
-    param = `z1.${toBase64Url(compressed)}`;
-  } else {
+  try {
+    if (typeof CompressionStream !== 'undefined') {
+      const stream = new Blob([rawBytes.buffer as ArrayBuffer])
+        .stream()
+        .pipeThrough(new CompressionStream('deflate-raw'));
+      const compressed = new Uint8Array(await new Response(stream).arrayBuffer());
+      param = `z1.${toBase64Url(compressed)}`;
+    } else {
+      param = `p1.${toBase64Url(rawBytes)}`;
+    }
+  } catch {
     param = `p1.${toBase64Url(rawBytes)}`;
   }
 
   const base =
     origin ||
-    (typeof window !== 'undefined' ? `${window.location.origin}${window.location.pathname}` : 'https://bdc.palanka.org/');
+    (typeof window !== 'undefined'
+      ? `${window.location.origin}${window.location.pathname}`
+      : 'https://bdc.palanka.org/');
   const url = new URL(base);
   url.searchParams.set('warband', param);
   return url.toString();
@@ -63,11 +68,10 @@ export async function decodeWarbandFromParam(param: string): Promise<Warband> {
     if (typeof DecompressionStream === 'undefined') {
       throw new Error('Browser does not support DecompressionStream');
     }
-    const ds = new DecompressionStream('deflate-raw');
-    const writer = ds.writable.getWriter();
-    await writer.write(new Uint8Array(compressed));
-    await writer.close();
-    jsonBytes = new Uint8Array(await new Response(ds.readable).arrayBuffer());
+    const stream = new Blob([compressed.buffer as ArrayBuffer])
+      .stream()
+      .pipeThrough(new DecompressionStream('deflate-raw'));
+    jsonBytes = new Uint8Array(await new Response(stream).arrayBuffer());
   } else if (param.startsWith('p1.')) {
     jsonBytes = fromBase64Url(param.slice(3));
   } else {
@@ -75,7 +79,13 @@ export async function decodeWarbandFromParam(param: string): Promise<Warband> {
   }
 
   const parsed = JSON.parse(new TextDecoder().decode(jsonBytes)) as Warband;
-  if (!parsed || typeof parsed !== 'object' || !parsed.name || !parsed.factionId || !Array.isArray(parsed.fighters)) {
+  if (
+    !parsed ||
+    typeof parsed !== 'object' ||
+    !parsed.name ||
+    !parsed.factionId ||
+    !Array.isArray(parsed.fighters)
+  ) {
     throw new Error('Invalid warband data in link');
   }
   return {
