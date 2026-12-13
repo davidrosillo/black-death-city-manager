@@ -14,6 +14,7 @@ import {
   Plus,
   Share2,
   Skull,
+  Sparkles,
   Trash2,
   Upload,
   UserPlus,
@@ -26,6 +27,7 @@ import { useI18n } from '../i18n';
 import { generateWarbandRosterPdf } from '../utils/rosterPdfExport';
 import { formatWarbandRosterText } from '../utils/rosterTextExport';
 import { createShortWarbandLink } from '../utils/warbandShareLink';
+import { generateAutomaticWarband } from '../utils/autoWarband';
 import { DicePromptModal, type DicePromptRequest } from './DicePromptModal';
 import type { FactionId, FighterRole, OwnedFighter, Warband } from '../types/game';
 import {
@@ -780,22 +782,36 @@ export const RosterView: React.FC<RosterViewProps> = ({
         onClose={() => setShowNewWarbandModal(false)}
         title={lang === 'es' ? 'Crear Nueva Banda (1.000p)' : 'Create New Warband (1,000s)'}
         footer={
-          <>
+          <div className="row-between" style={{ width: '100%' }}>
             <button type="button" className="btn" onClick={() => setShowNewWarbandModal(false)}>
               {t('cancel')}
             </button>
-            <button
-              type="button"
-              className="btn btn-primary"
-              onClick={() => {
-                const wb = createNewWarband(newName, newFaction, newOrigin);
-                onCreateWarband(wb);
-                setShowNewWarbandModal(false);
-              }}
-            >
-              {t('createWarbandBtn')}
-            </button>
-          </>
+            <div className="row-wrap">
+              <button
+                type="button"
+                className="btn"
+                onClick={() => {
+                  const wb = createNewWarband(newName, newFaction, newOrigin);
+                  onCreateWarband(wb);
+                  setShowNewWarbandModal(false);
+                }}
+              >
+                {t('createWarbandBtn')}
+              </button>
+              <button
+                type="button"
+                className="btn btn-primary"
+                onClick={() => {
+                  const wb = generateAutomaticWarband(newName, newFaction, newOrigin);
+                  onCreateWarband(wb);
+                  setShowNewWarbandModal(false);
+                }}
+              >
+                <Sparkles size={15} aria-hidden="true" />{' '}
+                {lang === 'es' ? 'Crear Lista Automática' : 'Auto-Build Roster'}
+              </button>
+            </div>
+          </div>
         }
       >
         <div className="stack">
