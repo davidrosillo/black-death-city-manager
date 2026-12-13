@@ -1,14 +1,18 @@
 import React, { useMemo, useState } from 'react';
 import {
   AlertTriangle,
+  Check,
   CheckCircle2,
   Coins,
+  Copy,
   Crown,
   Dices,
   Download,
   Edit3,
   FileText,
+  MessageSquare,
   Plus,
+  Share2,
   Skull,
   Trash2,
   Upload,
@@ -20,6 +24,7 @@ import { SKILLS, SPELL_LORES } from '../data/spellsAndSkills';
 import { STASH_ITEM_DETAILS } from '../data/campaignAndScenarios';
 import { useI18n } from '../i18n';
 import { generateWarbandRosterPdf } from '../utils/rosterPdfExport';
+import { formatWarbandRosterText } from '../utils/rosterTextExport';
 import { DicePromptModal, type DicePromptRequest } from './DicePromptModal';
 import type { FactionId, FighterRole, OwnedFighter, Warband } from '../types/game';
 import {
@@ -79,6 +84,9 @@ export const RosterView: React.FC<RosterViewProps> = ({
   const [showStashModal, setShowStashModal] = useState(false);
   const [confirmDeleteFighter, setConfirmDeleteFighter] = useState<OwnedFighter | null>(null);
   const [confirmDeleteWarband, setConfirmDeleteWarband] = useState(false);
+  const [showShareModal, setShowShareModal] = useState(false);
+  const [shareTextValue, setShareTextValue] = useState('');
+  const [shareCopied, setShareCopied] = useState(false);
   const [dicePrompt, setDicePrompt] = useState<DicePromptRequest | null>(null);
 
   const [newName, setNewName] = useState('');
@@ -280,6 +288,19 @@ export const RosterView: React.FC<RosterViewProps> = ({
               }}
             >
               <Plus size={16} aria-hidden="true" /> {t('newWarband')}
+            </button>
+            <button
+              type="button"
+              className="btn"
+              onClick={() => {
+                setShareTextValue(formatWarbandRosterText(activeWarband, lang));
+                setShareCopied(false);
+                setShowShareModal(true);
+              }}
+              title={t('shareText')}
+              aria-label={t('shareText')}
+            >
+              <Share2 size={16} aria-hidden="true" />
             </button>
             <button
               type="button"
@@ -1160,6 +1181,93 @@ export const RosterView: React.FC<RosterViewProps> = ({
               <Dices size={16} aria-hidden="true" />
             </button>
           </div>
+        </div>
+      </ModalDialog>
+
+      {/* Share Warband Text Modal */}
+      <ModalDialog
+        open={showShareModal}
+        onClose={() => setShowShareModal(false)}
+        title={t('shareText')}
+        footer={
+          <div className="row-between" style={{ width: '100%' }}>
+            <div className="row-wrap">
+              {typeof navigator !== 'undefined' && typeof navigator.share === 'function' && (
+                <button
+                  type="button"
+                  className="btn btn-primary"
+                  onClick={async () => {
+                    try {
+                      await navigator.share({
+                        title: activeWarband.name,
+                        text: shareTextValue,
+                      });
+                    } catch {
+                      // User cancelled native share
+                    }
+                  }}
+                >
+                  <Share2 size={15} aria-hidden="true" /> {lang === 'es' ? 'Enviar...' : 'Share...'}
+                </button>
+              )}
+              <a
+                className="btn"
+                href={`https://wa.me/?text=${encodeURIComponent(shareTextValue)}`}
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                <MessageSquare size={15} aria-hidden="true" /> WhatsApp
+              </a>
+              <a
+                className="btn"
+                href={`sms:?body=${encodeURIComponent(shareTextValue)}`}
+              >
+                SMS
+              </a>
+            </div>
+            <div className="row-wrap">
+              <button
+                type="button"
+                className="btn btn-primary"
+                onClick={async () => {
+                  try {
+                    await navigator.clipboard.writeText(shareTextValue);
+                    setShareCopied(true);
+                    setTimeout(() => setShareCopied(false), 2000);
+                  } catch {
+                    // Fallback ignored
+                  }
+                }}
+              >
+                {shareCopied ? (
+                  <>
+                    <Check size={15} aria-hidden="true" /> {lang === 'es' ? '¡Copiado!' : 'Copied!'}
+                  </>
+                ) : (
+                  <>
+                    <Copy size={15} aria-hidden="true" /> {lang === 'es' ? 'Copiar texto' : 'Copy Text'}
+                  </>
+                )}
+              </button>
+              <button type="button" className="btn" onClick={() => setShowShareModal(false)}>
+                {t('close')}
+              </button>
+            </div>
+          </div>
+        }
+      >
+        <div className="stack">
+          <p className="small muted">
+            {lang === 'es'
+              ? 'Copia o envía este resumen de tu banda por WhatsApp, SMS o cualquier aplicación de mensajería:'
+              : 'Copy or send this warband summary via WhatsApp, SMS, or any messaging app:'}
+          </p>
+          <textarea
+            rows={14}
+            value={shareTextValue}
+            onChange={(e) => setShareTextValue(e.target.value)}
+            style={{ fontFamily: 'monospace', fontSize: '0.8rem', lineHeight: 1.4 }}
+          />
         </div>
       </ModalDialog>
 
