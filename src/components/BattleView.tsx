@@ -1,4 +1,4 @@
-import React, { useMemo, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   AlertOctagon,
   ArrowLeft,
@@ -94,17 +94,75 @@ export const BattleView: React.FC<BattleViewProps> = ({
     return Array.from(map.entries()).map(([name, rating]) => ({ name, rating }));
   }, [warband.campaignLog]);
 
-  const [opponentName, setOpponentName] = useState('Rival Warband');
-  const [opponentRating, setOpponentRating] = useState(myRating);
-  const [selectedScenarioId, setSelectedScenarioId] = useState(SCENARIOS[0].id);
-  const [selectedTwistIdx, setSelectedTwistIdx] = useState<number>(0);
-  const [underdogNotes, setUnderdogNotes] = useState<string[]>([]);
-  const [customGroupCount, setCustomGroupCount] = useState<number | null>(null);
-  const [groupAssignments, setGroupAssignments] = useState<Record<string, number>>({});
-  const [reserveGroups, setReserveGroups] = useState<number[]>([]);
+  const setupKey = `bdc_battle_setup_v1_${warband.id}`;
+  const filtersKey = `bdc_battle_filters_v1_${warband.id}`;
 
-  const [filterMode, setFilterMode] = useState<'all' | 'pending' | 'alive'>('all');
-  const [groupFilter, setGroupFilter] = useState<number | 'all' | 'reserve'>('all');
+  const loadSavedSetup = () => {
+    try {
+      const raw = localStorage.getItem(setupKey);
+      if (raw) return JSON.parse(raw);
+    } catch {}
+    return null;
+  };
+
+  const loadSavedFilters = () => {
+    try {
+      const raw = localStorage.getItem(filtersKey);
+      if (raw) return JSON.parse(raw);
+    } catch {}
+    return null;
+  };
+
+  const initialSetup = useMemo(() => loadSavedSetup(), [warband.id]);
+  const initialFilters = useMemo(() => loadSavedFilters(), [warband.id]);
+
+  const [opponentName, setOpponentName] = useState<string>(() => initialSetup?.opponentName ?? 'Rival Warband');
+  const [opponentRating, setOpponentRating] = useState<number>(() => initialSetup?.opponentRating ?? myRating);
+  const [selectedScenarioId, setSelectedScenarioId] = useState<string>(() => initialSetup?.selectedScenarioId ?? SCENARIOS[0].id);
+  const [selectedTwistIdx, setSelectedTwistIdx] = useState<number>(() => initialSetup?.selectedTwistIdx ?? 0);
+  const [underdogNotes, setUnderdogNotes] = useState<string[]>(() => initialSetup?.underdogNotes ?? []);
+  const [customGroupCount, setCustomGroupCount] = useState<number | null>(() => initialSetup?.customGroupCount ?? null);
+  const [groupAssignments, setGroupAssignments] = useState<Record<string, number>>(() => initialSetup?.groupAssignments ?? {});
+  const [reserveGroups, setReserveGroups] = useState<number[]>(() => initialSetup?.reserveGroups ?? []);
+
+  const [filterMode, setFilterMode] = useState<'all' | 'pending' | 'alive'>(() => initialFilters?.filterMode ?? 'all');
+  const [groupFilter, setGroupFilter] = useState<number | 'all' | 'reserve'>(() => initialFilters?.groupFilter ?? 'all');
+
+  useEffect(() => {
+    if (warband.activeBattle) return;
+    try {
+      localStorage.setItem(
+        setupKey,
+        JSON.stringify({
+          opponentName,
+          opponentRating,
+          selectedScenarioId,
+          selectedTwistIdx,
+          underdogNotes,
+          customGroupCount,
+          groupAssignments,
+          reserveGroups,
+        })
+      );
+    } catch {}
+  }, [
+    setupKey,
+    warband.activeBattle,
+    opponentName,
+    opponentRating,
+    selectedScenarioId,
+    selectedTwistIdx,
+    underdogNotes,
+    customGroupCount,
+    groupAssignments,
+    reserveGroups,
+  ]);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(filtersKey, JSON.stringify({ filterMode, groupFilter }));
+    } catch {}
+  }, [filtersKey, filterMode, groupFilter]);
   const [showScenarioModal, setShowScenarioModal] = useState(false);
   const [showEndBattleModal, setShowEndBattleModal] = useState(false);
   const [endResult, setEndResult] = useState<'win' | 'loss' | 'draw'>('win');
@@ -240,6 +298,9 @@ export const BattleView: React.FC<BattleViewProps> = ({
       battleLog: [`Battle started: ${setupScenario.name} (${setupScenario.twists[selectedTwistIdx]?.name ?? ''})`],
     };
 
+    try {
+      localStorage.removeItem(setupKey);
+    } catch {}
     onUpdateWarband((wb) => ({ ...wb, activeBattle: newBattle }));
   };
 
