@@ -282,7 +282,7 @@ export async function generateWarbandRosterPdf(
   drawCenteredTextTop(
     p1,
     es
-      ? `${warband.fighters.length} guerreros · ${warband.battlesFought} batallas`
+      ? `${warband.fighters.length} combatientes · ${warband.battlesFought} batallas`
       : `${warband.fighters.length} fighters · ${warband.battlesFought} battles`,
     312,
     250,
@@ -408,7 +408,7 @@ export async function generateWarbandRosterPdf(
       drawTextTop(page, 'EXP:', 280, 88 + dy, fontBold, 8, COL_INK);
 
       coverRect(page, 338, 46 + dy, 165, 13, COL_WHITE);
-      drawTextTop(page, 'Equipo, Hechizos, Habilidades, Heridas:', 340, 47 + dy, fontBold, 7.5, COL_INK);
+      drawTextTop(page, 'Equipo, Hechizos, Habilidades, Lesiones:', 340, 47 + dy, fontBold, 7.5, COL_INK);
 
       // Stats dark bar
       coverRect(page, 52, 95 + dy, 220, 16, COL_DARK);
@@ -423,7 +423,7 @@ export async function generateWarbandRosterPdf(
       drawCenteredTextTop(page, 'Arma', 48, 132 + dy, 95, fontBold, 7.8, COL_INK);
       drawCenteredTextTop(page, 'Alc', 143, 132 + dy, 33, fontBold, 7.8, COL_INK);
       drawCenteredTextTop(page, 'Atq', 176, 132 + dy, 32, fontBold, 7.8, COL_INK);
-      drawCenteredTextTop(page, 'Perf', 208, 132 + dy, 34, fontBold, 7.8, COL_INK);
+      drawCenteredTextTop(page, 'Pen.', 208, 132 + dy, 34, fontBold, 7.8, COL_INK);
       drawCenteredTextTop(page, 'Daño', 242, 132 + dy, 36, fontBold, 7.8, COL_INK);
       drawCenteredTextTop(page, 'Crít', 278, 132 + dy, 34, fontBold, 7.8, COL_INK);
       drawCenteredTextTop(page, 'Rasgos del Arma', 312, 132 + dy, 170, fontBold, 7.8, COL_INK);
@@ -510,7 +510,7 @@ export async function generateWarbandRosterPdf(
     }
     if (f.injuries.length > 0) {
       parts.push(
-        `${es ? 'Heridas' : 'Injuries'}: ${f.injuries
+        `${es ? 'Lesiones' : 'Injuries'}: ${f.injuries
           .map((inj) => `${loc(inj.name)}${inj.permanent ? (es ? ' (Perm.)' : ' (Perm)') : ''}`)
           .join(', ')}`
       );

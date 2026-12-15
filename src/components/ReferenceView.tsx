@@ -107,13 +107,13 @@ export const ReferenceView: React.FC = () => {
                   <strong>Paso de inicio de ronda:</strong> Llegan los refuerzos de la reserva y se resuelven los efectos de inicio de ronda.
                 </li>
                 <li>
-                  <strong>Activación de guerreros:</strong> 1 Movimiento + 1 Acción (en cualquier orden). Activación de impulso (1 Movimiento O 1 Acción) si no te quedan guerreros por activar y tu rival aún tiene.
+                  <strong>Activación de combatientes:</strong> 1 Movimiento + 1 Acción (en cualquier orden). Activación de impulso (1 Movimiento O 1 Acción) si no te quedan combatientes por activar y tu rival aún tiene.
                 </li>
                 <li>
                   <strong>Paso de fin de ronda:</strong> Efectos de fin de ronda y puntuación del escenario.
                 </li>
                 <li>
-                  <strong>Chequeo de huida:</strong> Obligatorio si 5+ guerreros están Malheridos o Abatidos (1 = Huye, 2+ = Resiste, o huida voluntaria).
+                  <strong>Chequeo de huida:</strong> Obligatorio si 5+ combatientes están Malheridos o Abatidos (1 = Huye, 2+ = Resiste, o huida voluntaria).
                 </li>
               </ol>
             ) : (
@@ -147,28 +147,28 @@ export const ReferenceView: React.FC = () => {
             {lang === 'es' ? (
               <ul style={{ margin: 0, paddingInlineStart: '1.25rem' }} className="small">
                 <li>
-                  <strong>Movimiento normal:</strong> Hasta Mov." (no puede entrar a 1" de enemigos). Cruzar terreno bajo, puertas o ventanas cuesta -1".
+                  <strong>Movimiento normal:</strong> Valor de Movimiento en pulgadas (no puede entrar a 1" de enemigos). Cruzar terreno bajo, puertas o ventanas cuesta -1".
                 </li>
                 <li>
-                  <strong>Correr:</strong> Mov. + d6". No puede realizar una Acción en esta activación.
+                  <strong>Movimiento de carrera:</strong> Mov. + 1d6". No puede terminar a &lt;1" de un enemigo ni realizar una Acción en esta activación.
                 </li>
                 <li>
-                  <strong>Cargar:</strong> Mov. + d6". Debe terminar a 1" o menos de un enemigo (si es imposible, Consolidación 3" más cerca sin entrar a 1").
+                  <strong>Movimiento de carga:</strong> Mov. + 1d6". Debe terminar a &lt;1" de un enemigo (si es imposible, Consolidación 3" más cerca sin entrar a 1").
                 </li>
                 <li>
-                  <strong>Destrabarse:</strong> Chequeo de Iniciativa; si lo supera, mueve 3" y termina a &gt;1" de todo enemigo.
+                  <strong>Movimiento de destrabarse:</strong> Chequeo de Iniciativa; movimiento de 3" y debe terminar a &gt;1" de todos los enemigos.
                 </li>
                 <li>
-                  <strong>Ataque cuerpo a cuerpo:</strong> 1. Objetivo → 2. Armas (+1 mano torpe) → 3. Iniciativa (quien carga o Ini.+d6) → 4. Tiradas para impactar (+repeticiones si Superado en número) → 5. Alternar ataques y paradas (2+ para parar; los críticos requieren críticos para pararse).
+                  <strong>Combate cuerpo a cuerpo:</strong> 1. Elegir objetivo → 2. Elegir armas (+1 mano torpe) → 3. Determinar iniciativa (Quien carga o Ini + 1d6) → 4. Tiradas de ataque (+repeticiones si Superado en número) → 5. Alternar ataques y paradas (tirada de parada 2+; los críticos requieren críticos para pararse).
                 </li>
                 <li>
-                  <strong>Ataque a distancia:</strong> Enemigo visible no trabado más cercano (salvo oculto). Cobertura = +1 Armadura (máx. 2+). Posición elevada (3"+) = +1 a impactar.
+                  <strong>Combate a distancia:</strong> Enemigo visible más cercano o enemigo visible no obstruido más cercano. Cobertura = +1 Armadura (máx. 2+). Posición elevada (3"+) = +1 a impactar.
                 </li>
                 <li>
-                  <strong>Ocultarse:</strong> Sin trabar, tocando terreno, &gt;3" de enemigos. No visible mientras esté oscurecido.
+                  <strong>Oculto:</strong> Sin trabar, tocando escenografía, a &gt;3" de todos los enemigos. No visible mientras esté a cubierto.
                 </li>
                 <li>
-                  <strong>Malherido (1 Vida):</strong> Solo puede hacer un Movimiento O una Acción, no ambos. Acciones adicionales permitidas.
+                  <strong>Malherido (1 punto de vida):</strong> Al activarse, mueve o realiza una acción, no ambas cosas. Acciones adicionales permitidas.
                 </li>
               </ul>
             ) : (

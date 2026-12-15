@@ -1281,11 +1281,11 @@ export const CampaignView: React.FC<CampaignViewProps> = ({
             {(lang === 'es'
               ? [
                   '1. Posesiones',
-                  '2. Heridas',
+                  '2. Lesiones',
                   '3. EXP',
                   '4. Explorar',
                   '5. Ingresos',
-                  '6. Inactividad',
+                  '6. Entre batallas',
                   '7. Finalizar',
                 ]
               : [
@@ -1313,7 +1313,7 @@ export const CampaignView: React.FC<CampaignViewProps> = ({
 
           {aftermathStep === 1 && (
             <div className="stack">
-              <h3>{lang === 'es' ? 'Paso 1: Obtener Posesiones y Mejorar Bastión' : 'Step 1: Seize Holdings & Upgrade Stronghold'}</h3>
+              <h3>{lang === 'es' ? 'Paso 1: Reclamar posesiones y mejorar el bastión' : 'Step 1: Seize Holdings & Upgrade Stronghold'}</h3>
               <div className="field-group">
                 <label className="field-label" htmlFor="af-res">
                   {t('battleOutcomeLabel')}
@@ -1849,11 +1849,11 @@ export const CampaignView: React.FC<CampaignViewProps> = ({
 
           {aftermathStep === 6 && (
             <div className="stack">
-              <h3>{lang === 'es' ? 'Paso 6: Inactividad' : 'Step 6: Downtime'}</h3>
+              <h3>{lang === 'es' ? 'Paso 6: Tiempo entre batallas' : 'Step 6: Downtime'}</h3>
               <div className="row-wrap">
                 <button type="button" className="btn" onClick={recuperateAllInjuries}>
                   <HeartPulse size={16} aria-hidden="true" />{' '}
-                  {lang === 'es' ? 'Recuperar Heridas Temporales (5-6)' : 'Recuperate Temporary Injuries (5-6)'}
+                  {lang === 'es' ? 'Recuperar lesiones temporales (5-6)' : 'Recuperate Temporary Injuries (5-6)'}
                 </button>
                 <button type="button" className="btn" onClick={onGoToRoster}>
                   {lang === 'es' ? 'Ir a la Banda (Reclutar / Comprar / Vender / Subir de Nivel)' : 'Go to Warband (Recruit / Buy / Sell / Level Up)'}

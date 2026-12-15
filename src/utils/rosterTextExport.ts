@@ -83,7 +83,7 @@ export function formatWarbandRosterText(warband: Warband, lang: Language): strin
   }
 
   lines.push('');
-  lines.push(`--- ${es ? 'Guerreros' : 'Fighters'} (${warband.fighters.length}) ---`);
+  lines.push(`--- ${es ? 'Combatientes' : 'Fighters'} (${warband.fighters.length}) ---`);
 
   for (const f of warband.fighters) {
     const tpl = getTemplate(f.templateId);
