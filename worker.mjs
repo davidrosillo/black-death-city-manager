@@ -118,21 +118,28 @@ async function handleAnalyzePhoto(request, env) {
     },
   };
 
-  const geminiRes = await fetch(
-    `https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent?key=${encodeURIComponent(
-      apiKey
-    )}`,
-    {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(geminiReq),
-    }
-  );
+  const models = ['gemini-3.5-flash-lite', 'gemini-3.5-flash'];
+  let geminiRes = null;
+  let lastErrText = '';
+  for (const model of models) {
+    geminiRes = await fetch(
+      `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(
+        apiKey
+      )}`,
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(geminiReq),
+      }
+    );
+    if (geminiRes.ok) break;
+    lastErrText = await geminiRes.text();
+    if (geminiRes.status !== 503 && geminiRes.status !== 429) break;
+  }
 
-  if (!geminiRes.ok) {
-    const errText = await geminiRes.text();
+  if (!geminiRes || !geminiRes.ok) {
     return jsonResponse(
-      { error: 'GEMINI_API_ERROR', status: geminiRes.status, detail: errText.slice(0, 500) },
+      { error: 'GEMINI_API_ERROR', status: geminiRes?.status ?? 502, detail: lastErrText.slice(0, 500) },
       502
     );
   }
