@@ -50,7 +50,14 @@ async function handleAnalyzePhoto(request, env) {
     `1. Return its tight bounding box "box_2d" as [ymin, xmin, ymax, xmax] normalized 0..1000.`,
     `2. Choose the best matching "templateId" from the allowed Fighter Templates below (if one miniature looks clearly like the Leader/command model, assign "${requiredLeaderId}").`,
     `3. Inspect what the miniature is visibly holding/wearing (swords, axes, spears, halberds, bows, crossbows, pistols, rifles, shields, banners, staves, robes, cuirass, full-plate, etc.) and match "meleeIds" (max 2), "rangedId" (or null), "armourId" (or null), and "itemIds" (max 2) using ONLY valid IDs from that template's allowed lists in the catalog below.`,
-    `4. Give each miniature a proper, atmospheric CHARACTER NAME ("suggestedName") in the style of dark gothic Renaissance / Warhammer Mordheim / Black Death City lore (a personal name + surname or grim epithet, e.g. "Aldric Voss", "Vespera Ashveil", "Skritch Filooxidado", "Hermano Malakor", "Malrik el Tuerto"). NEVER use generic descriptive labels like "Swordsman", "Hooded figure", "Espadachín", or "Soldado con lanza".`,
+    `4. Give each miniature a thematic CHARACTER NAME ("suggestedName") tailored to BOTH its Faction/Origin ("${factionName}" / "${originName}") AND its specific templateId/role/keywords (and visual look):
+       - NEVER use generic descriptive labels like "Swordsman", "Hooded figure", "Espadachín", or "Soldado con lanza".
+       - If the miniature is a Beast, Animal, Construct, or Mindless creature (e.g. Hunting Dog, Giant Rat, Dire Bat, Dire Wolf, Bloat Fly, Rotling, Rolling-Contraption, Skeleton Warrior, Zombie, Zombie Ogre, Grave Wretch), NEVER give it a human/noble name like "Aldric Voss"! Give it a fitting animal/creature/construct name (e.g. Dog: "Fang", "Brutus", "Sombra"; Giant Rat: "Scab", "Roedor"; Dire Wolf: "Ashpelt", "Fauces"; Bloat Fly: "Zumbido", "Puswing"; Contraption: "Rueda-Férrea"; Zombie/Skeleton: "Huesos", "Podrido").
+       - Guild Mercenaries: grim Renaissance human names & surnames fitting the Origin (e.g. Witch Hunters = stern inquisitorial names; Disgraced Noble = fallen aristocratic names; Wizard = arcane scholars).
+       - Verminkin: chittering ratman names & clan epithets (e.g. "Skritch Colaóxido", "Visk Colmillo", "Krak Vidente").
+       - Death Covens: dark aristocratic vampires, rogue necromancers, or feral lycanthropes (e.g. "Lady Vespera Noctis", "Lord Corvus", "Fenrir Sangreluna").
+       - The Blighted Cloister: corrupt monastic/plague titles (e.g. "Hermano Malakor, el Purulento", "Sor Pustula", "Padre Blight").
+       - Nachtwraiths: mournful spectral names & epithets (e.g. "Lord Vane el Hueco", "Eleanor la Plañidera", "Moros el Verdugo").`,
     `5. Provide "appearanceSummary" and "reasoning" in ${isEs ? 'Spanish (Castellano)' : 'English'}.`,
     ``,
     `ALLOWED CATALOG JSON:`,

@@ -158,6 +158,7 @@ export const PhotoWarbandModal: React.FC<PhotoWarbandModalProps> = ({
         templateId: tpl.id,
         name: tpl.name,
         role: tpl.role,
+        keywords: tpl.keywords,
         cost: tpl.cost,
         cannotEquipOtherWargear: Boolean(tpl.cannotEquipOtherWargear),
         allowedMelee: avail.melee.map((w) => ({ id: w.id, name: w.name, cost: w.cost })),
