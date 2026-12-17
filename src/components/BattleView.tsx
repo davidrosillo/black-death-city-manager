@@ -1378,6 +1378,19 @@ export const BattleView: React.FC<BattleViewProps> = ({
               <div className="card-header">
                 <div style={{ minWidth: 0, flex: 1 }}>
                   <div className="row-wrap">
+                    {f.portrait && (
+                      <img
+                        src={f.portrait}
+                        alt={f.customName || tpl.name}
+                        style={{
+                          width: '36px',
+                          height: '36px',
+                          borderRadius: '6px',
+                          objectFit: 'cover',
+                          border: '1px solid var(--border-subtle)',
+                        }}
+                      />
+                    )}
                     {kws.includes('Leader') && <Crown size={15} color="var(--gold)" aria-hidden="true" />}
                     <h3 style={{ fontSize: '1.02rem' }}>
                       {f.customName || tpl.name}

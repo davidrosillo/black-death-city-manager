@@ -20,19 +20,161 @@ function jsonResponse(data, status = 200) {
   });
 }
 
+async function handleAnalyzePhoto(request, env) {
+  const apiKey = env.GEMINI_API_KEY || request.headers.get('X-Gemini-Key') || '';
+  if (!apiKey) {
+    return jsonResponse(
+      { error: 'MISSING_GEMINI_KEY', message: 'GEMINI_API_KEY is not configured.' },
+      400
+    );
+  }
+
+  let body;
+  try {
+    body = await request.json();
+  } catch {
+    return jsonResponse({ error: 'Invalid JSON body' }, 400);
+  }
+
+  const { imageBase64, mimeType, factionName, originName, requiredLeaderId, lang, catalog } = body || {};
+  if (!imageBase64 || typeof imageBase64 !== 'string' || imageBase64.length > 6_000_000) {
+    return jsonResponse({ error: 'Missing or oversized image' }, 400);
+  }
+
+  const isEs = lang === 'es';
+  const prompt = [
+    `You are an expert tabletop miniature wargaming assistant for "Black Death City" (dark gothic Renaissance skirmish game).`,
+    `Analyze the uploaded photo of tabletop miniatures and identify EACH distinct miniature visible in the photo.`,
+    `Target Warband Faction: ${factionName} | Subfaction/Origin: ${originName} (Required Leader templateId: ${requiredLeaderId}).`,
+    `For EACH miniature you detect:`,
+    `1. Return its tight bounding box "box_2d" as [ymin, xmin, ymax, xmax] normalized 0..1000.`,
+    `2. Choose the best matching "templateId" from the allowed Fighter Templates below (if one miniature looks clearly like the Leader/command model, assign "${requiredLeaderId}").`,
+    `3. Inspect what the miniature is visibly holding/wearing (swords, axes, spears, halberds, bows, crossbows, pistols, rifles, shields, banners, staves, robes, cuirass, full-plate, etc.) and match "meleeIds" (max 2), "rangedId" (or null), "armourId" (or null), and "itemIds" (max 2) using ONLY valid IDs from that template's allowed lists in the catalog below.`,
+    `4. Give each miniature a thematic, lore-appropriate "suggestedName" fitting the faction (${factionName}) AND the miniature's visual look (e.g. cloak, hat, plague mask, mutated rat, undead knight, etc.).`,
+    `5. Provide "appearanceSummary" and "reasoning" in ${isEs ? 'Spanish (Castellano)' : 'English'}.`,
+    ``,
+    `ALLOWED CATALOG JSON:`,
+    JSON.stringify(catalog),
+  ].join('\n');
+
+  const geminiReq = {
+    contents: [
+      {
+        parts: [
+          { text: prompt },
+          {
+            inlineData: {
+              mimeType: mimeType || 'image/jpeg',
+              data: imageBase64,
+            },
+          },
+        ],
+      },
+    ],
+    generationConfig: {
+      temperature: 0.2,
+      responseMimeType: 'application/json',
+      responseSchema: {
+        type: 'OBJECT',
+        properties: {
+          miniatures: {
+            type: 'ARRAY',
+            items: {
+              type: 'OBJECT',
+              properties: {
+                box_2d: {
+                  type: 'ARRAY',
+                  items: { type: 'INTEGER' },
+                },
+                suggestedName: { type: 'STRING' },
+                appearanceSummary: { type: 'STRING' },
+                templateId: { type: 'STRING' },
+                meleeIds: {
+                  type: 'ARRAY',
+                  items: { type: 'STRING' },
+                },
+                rangedId: { type: 'STRING', nullable: true },
+                armourId: { type: 'STRING', nullable: true },
+                itemIds: {
+                  type: 'ARRAY',
+                  items: { type: 'STRING' },
+                },
+                reasoning: { type: 'STRING' },
+              },
+              required: [
+                'box_2d',
+                'suggestedName',
+                'appearanceSummary',
+                'templateId',
+                'meleeIds',
+                'itemIds',
+                'reasoning',
+              ],
+            },
+          },
+        },
+        required: ['miniatures'],
+      },
+    },
+  };
+
+  const geminiRes = await fetch(
+    `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(
+      apiKey
+    )}`,
+    {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(geminiReq),
+    }
+  );
+
+  if (!geminiRes.ok) {
+    const errText = await geminiRes.text();
+    return jsonResponse(
+      { error: 'GEMINI_API_ERROR', status: geminiRes.status, detail: errText.slice(0, 500) },
+      502
+    );
+  }
+
+  const geminiJson = await geminiRes.json();
+  const rawText = geminiJson?.candidates?.[0]?.content?.parts?.[0]?.text;
+  if (!rawText) {
+    return jsonResponse({ error: 'Empty response from Gemini' }, 502);
+  }
+
+  try {
+    const parsed = JSON.parse(rawText);
+    return jsonResponse(parsed, 200);
+  } catch {
+    return jsonResponse({ error: 'Invalid JSON from Gemini', raw: rawText.slice(0, 400) }, 502);
+  }
+}
+
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
+
+    // POST /api/analyze-warband-photo -> detect miniatures & suggest warband
+    if (url.pathname === '/api/analyze-warband-photo' && request.method === 'POST') {
+      return handleAnalyzePhoto(request, env);
+    }
 
     // POST /api/share -> store warband JSON in KV and return short ID
     if (url.pathname === '/api/share' && request.method === 'POST') {
       try {
         const raw = await request.text();
-        if (!raw || raw.length > 262144) {
+        if (!raw || raw.length > 1048576) {
           return jsonResponse({ error: 'Payload too large or empty' }, 400);
         }
         const parsed = JSON.parse(raw);
-        if (!parsed || typeof parsed !== 'object' || !parsed.name || !parsed.factionId || !Array.isArray(parsed.fighters)) {
+        if (
+          !parsed ||
+          typeof parsed !== 'object' ||
+          !parsed.name ||
+          !parsed.factionId ||
+          !Array.isArray(parsed.fighters)
+        ) {
           return jsonResponse({ error: 'Invalid warband payload' }, 400);
         }
 

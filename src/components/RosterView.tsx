@@ -1,6 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import {
   AlertTriangle,
+  Camera,
   Check,
   CheckCircle2,
   Coins,
@@ -29,6 +30,7 @@ import { formatWarbandRosterText } from '../utils/rosterTextExport';
 import { createShortWarbandLink } from '../utils/warbandShareLink';
 import { generateAutomaticWarband } from '../utils/autoWarband';
 import { DicePromptModal, type DicePromptRequest } from './DicePromptModal';
+import { PhotoWarbandModal } from './PhotoWarbandModal';
 import type { FactionId, FighterRole, OwnedFighter, Warband } from '../types/game';
 import {
   calculateWarbandRating,
@@ -88,6 +90,7 @@ export const RosterView: React.FC<RosterViewProps> = ({
   const [confirmDeleteFighter, setConfirmDeleteFighter] = useState<OwnedFighter | null>(null);
   const [confirmDeleteWarband, setConfirmDeleteWarband] = useState(false);
   const [showShareModal, setShowShareModal] = useState(false);
+  const [showPhotoModal, setShowPhotoModal] = useState(false);
   const [shareTextValue, setShareTextValue] = useState('');
   const [shareCopied, setShareCopied] = useState(false);
   const [shareLinkValue, setShareLinkValue] = useState('');
@@ -491,6 +494,19 @@ export const RosterView: React.FC<RosterViewProps> = ({
                     <div className="card-header">
                       <div>
                         <div className="row-wrap">
+                          {fighter.portrait && (
+                            <img
+                              src={fighter.portrait}
+                              alt={fighter.customName || loc(tpl.name)}
+                              style={{
+                                width: '44px',
+                                height: '44px',
+                                borderRadius: '8px',
+                                objectFit: 'cover',
+                                border: '1px solid var(--border-subtle)',
+                              }}
+                            />
+                          )}
                           {getEffectiveFighterKeywords(fighter).includes('Leader') && (
                             <Crown size={16} color="var(--gold)" aria-hidden="true" />
                           )}
@@ -797,6 +813,17 @@ export const RosterView: React.FC<RosterViewProps> = ({
                 }}
               >
                 {t('createWarbandBtn')}
+              </button>
+              <button
+                type="button"
+                className="btn"
+                onClick={() => {
+                  setShowNewWarbandModal(false);
+                  setShowPhotoModal(true);
+                }}
+              >
+                <Camera size={15} aria-hidden="true" />{' '}
+                {lang === 'es' ? 'Desde Foto' : 'From Photo'}
               </button>
               <button
                 type="button"
@@ -1327,6 +1354,15 @@ export const RosterView: React.FC<RosterViewProps> = ({
           />
         </div>
       </ModalDialog>
+
+      <PhotoWarbandModal
+        open={showPhotoModal}
+        initialFactionId={newFaction}
+        initialOriginId={newOrigin}
+        initialWarbandName={newName}
+        onClose={() => setShowPhotoModal(false)}
+        onCreateWarband={onCreateWarband}
+      />
 
       <DicePromptModal request={dicePrompt} onClose={() => setDicePrompt(null)} />
     </div>

@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
-import { ArrowDownToLine, Dices, Plus, Shield, Sparkles, Swords, Trash2 } from 'lucide-react';
+import { ArrowDownToLine, Camera, Dices, Plus, Shield, Sparkles, Swords, Trash2 } from 'lucide-react';
+import { createSingleFighterPortrait } from '../utils/imageCrop';
 import { ModalDialog } from './ModalDialog';
 import { useI18n } from '../i18n';
 import type { InspectedRule } from './RuleInspectorModal';
@@ -306,6 +307,55 @@ export const FighterEditorModal: React.FC<FighterEditorModalProps> = ({
       }
     >
       <div className="stack">
+        {/* Portrait & Name */}
+        <div className="row-wrap" style={{ alignItems: 'center' }}>
+          {fighter.portrait && (
+            <img
+              src={fighter.portrait}
+              alt={fighter.customName || loc(tpl.name)}
+              style={{
+                width: '56px',
+                height: '56px',
+                borderRadius: '8px',
+                objectFit: 'cover',
+                border: '1px solid var(--border-subtle)',
+              }}
+            />
+          )}
+          <label className="btn btn-sm" style={{ cursor: 'pointer' }}>
+            <Camera size={14} aria-hidden="true" />{' '}
+            {fighter.portrait
+              ? lang === 'es'
+                ? 'Cambiar foto'
+                : 'Change Photo'
+              : lang === 'es'
+              ? 'Foto de miniatura'
+              : 'Add Mini Photo'}
+            <input
+              type="file"
+              accept="image/*"
+              style={{ display: 'none' }}
+              onChange={async (e) => {
+                const file = e.target.files?.[0];
+                if (!file) return;
+                try {
+                  const dataUrl = await createSingleFighterPortrait(file, 200);
+                  patchFighter((f) => ({ ...f, portrait: dataUrl }));
+                } catch {}
+              }}
+            />
+          </label>
+          {fighter.portrait && (
+            <button
+              type="button"
+              className="btn btn-sm btn-ghost"
+              onClick={() => patchFighter((f) => ({ ...f, portrait: undefined }))}
+            >
+              {t('remove')}
+            </button>
+          )}
+        </div>
+
         {/* Name & Keywords */}
         <div className="field-group">
           <label className="field-label" htmlFor="ftr-name-input">

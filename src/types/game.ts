@@ -283,6 +283,7 @@ export interface OwnedFighter {
   instanceId: string;
   templateId: string;
   customName: string;
+  portrait?: string; // compressed Data URL cropped from miniature photo
   costOverride?: number; // e.g. 0 if recruited free from Stronghold/Explore, or discounted Skeleton
   assumingCommand?: boolean;
   mutationId?: string;
