@@ -3,6 +3,7 @@ import {
   AlertTriangle,
   Camera,
   CheckCircle2,
+  Dices,
   Image as ImageIcon,
   Loader2,
   Plus,
@@ -17,6 +18,7 @@ import { cropMiniaturePortrait, resizePhotoForAnalysis } from '../utils/imageCro
 import {
   createNewWarband,
   createStarterFighter,
+  generateFighterName,
   generateWarbandName,
   getAvailableWargearForFighter,
   getFighterTotalCost,
@@ -609,14 +611,31 @@ export const PhotoWarbandModal: React.FC<PhotoWarbandModalProps> = ({
                       />
                     )}
                     <div className="stack" style={{ gap: '0.25rem', flex: 1, minWidth: '180px' }}>
-                      <input
-                        type="text"
-                        value={p.customName}
-                        onChange={(e) =>
-                          patchProposal(p.localId, (cur) => ({ ...cur, customName: e.target.value }))
-                        }
-                        aria-label={t('fighterNameLabel')}
-                      />
+                      <div className="row-wrap" style={{ flexWrap: 'nowrap' }}>
+                        <input
+                          type="text"
+                          value={p.customName}
+                          onChange={(e) =>
+                            patchProposal(p.localId, (cur) => ({ ...cur, customName: e.target.value }))
+                          }
+                          aria-label={t('fighterNameLabel')}
+                          style={{ flex: 1 }}
+                        />
+                        <button
+                          type="button"
+                          className="btn btn-sm"
+                          title={es ? 'Generar nombre del manual (d66)' : 'Roll manual name (d66)'}
+                          aria-label={es ? 'Generar nombre del manual (d66)' : 'Roll manual name (d66)'}
+                          onClick={() =>
+                            patchProposal(p.localId, (cur) => ({
+                              ...cur,
+                              customName: generateFighterName(factionId, cur.templateId),
+                            }))
+                          }
+                        >
+                          <Dices size={14} aria-hidden="true" />
+                        </button>
+                      </div>
                       <select
                         value={p.templateId}
                         onChange={(e) =>

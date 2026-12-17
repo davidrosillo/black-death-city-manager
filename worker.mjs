@@ -50,7 +50,7 @@ async function handleAnalyzePhoto(request, env) {
     `1. Return its tight bounding box "box_2d" as [ymin, xmin, ymax, xmax] normalized 0..1000.`,
     `2. Choose the best matching "templateId" from the allowed Fighter Templates below (if one miniature looks clearly like the Leader/command model, assign "${requiredLeaderId}").`,
     `3. Inspect what the miniature is visibly holding/wearing (swords, axes, spears, halberds, bows, crossbows, pistols, rifles, shields, banners, staves, robes, cuirass, full-plate, etc.) and match "meleeIds" (max 2), "rangedId" (or null), "armourId" (or null), and "itemIds" (max 2) using ONLY valid IDs from that template's allowed lists in the catalog below.`,
-    `4. Give each miniature a thematic, lore-appropriate "suggestedName" fitting the faction (${factionName}) AND the miniature's visual look (e.g. cloak, hat, plague mask, mutated rat, undead knight, etc.).`,
+    `4. Give each miniature a proper, atmospheric CHARACTER NAME ("suggestedName") in the style of dark gothic Renaissance / Warhammer Mordheim / Black Death City lore (a personal name + surname or grim epithet, e.g. "Aldric Voss", "Vespera Ashveil", "Skritch Filooxidado", "Hermano Malakor", "Malrik el Tuerto"). NEVER use generic descriptive labels like "Swordsman", "Hooded figure", "Espadachín", or "Soldado con lanza".`,
     `5. Provide "appearanceSummary" and "reasoning" in ${isEs ? 'Spanish (Castellano)' : 'English'}.`,
     ``,
     `ALLOWED CATALOG JSON:`,
