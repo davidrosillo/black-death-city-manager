@@ -10,14 +10,213 @@ function generateShortId(len = 7) {
   return out;
 }
 
-function jsonResponse(data, status = 200) {
+function jsonResponse(data, status = 200, extraHeaders = {}) {
   return new Response(JSON.stringify(data), {
     status,
     headers: {
       'Content-Type': 'application/json; charset=utf-8',
       'Cache-Control': 'no-store',
+      ...extraHeaders,
     },
   });
+}
+
+const DEFAULT_GOOGLE_CLIENT_ID =
+  '662783363969-ao2pe5j5e6n7feol7opqe572154run23.apps.googleusercontent.com';
+const GDRIVE_COOKIE_NAME = 'bdc_gdrive_session';
+const GDRIVE_COOKIE_MAX_AGE = 180 * 24 * 60 * 60; // 180 days
+
+function toBase64Url(bytes) {
+  let binary = '';
+  for (let i = 0; i < bytes.length; i++) binary += String.fromCharCode(bytes[i]);
+  return btoa(binary).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+}
+
+function fromBase64Url(str) {
+  const pad = str.length % 4 === 0 ? '' : '='.repeat(4 - (str.length % 4));
+  const b64 = str.replace(/-/g, '+').replace(/_/g, '/') + pad;
+  const binary = atob(b64);
+  const bytes = new Uint8Array(binary.length);
+  for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
+  return bytes;
+}
+
+async function deriveCookieKey(secret) {
+  const raw = new TextEncoder().encode(`bdc-gdrive-cookie:${secret}`);
+  const hash = await crypto.subtle.digest('SHA-256', raw);
+  return crypto.subtle.importKey('raw', hash, { name: 'AES-GCM' }, false, ['encrypt', 'decrypt']);
+}
+
+async function encryptRefreshToken(refreshToken, secret) {
+  const key = await deriveCookieKey(secret);
+  const iv = crypto.getRandomValues(new Uint8Array(12));
+  const pt = new TextEncoder().encode(refreshToken);
+  const ct = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, key, pt));
+  return `${toBase64Url(iv)}.${toBase64Url(ct)}`;
+}
+
+async function decryptRefreshToken(cookieVal, secret) {
+  const parts = String(cookieVal || '').split('.');
+  if (parts.length !== 2) return null;
+  try {
+    const key = await deriveCookieKey(secret);
+    const iv = fromBase64Url(parts[0]);
+    const ct = fromBase64Url(parts[1]);
+    const pt = await crypto.subtle.decrypt({ name: 'AES-GCM', iv }, key, ct);
+    return new TextDecoder().decode(pt);
+  } catch {
+    return null;
+  }
+}
+
+function getCookie(request, name) {
+  const header = request.headers.get('Cookie') || '';
+  for (const part of header.split(';')) {
+    const idx = part.indexOf('=');
+    if (idx === -1) continue;
+    const k = part.slice(0, idx).trim();
+    if (k === name) return decodeURIComponent(part.slice(idx + 1).trim());
+  }
+  return null;
+}
+
+function buildSessionCookie(value, maxAge, isHttps) {
+  const attrs = [
+    `${GDRIVE_COOKIE_NAME}=${encodeURIComponent(value)}`,
+    'Path=/',
+    'HttpOnly',
+    'SameSite=Lax',
+    `Max-Age=${maxAge}`,
+  ];
+  if (isHttps) attrs.push('Secure');
+  return attrs.join('; ');
+}
+
+async function handleGoogleExchange(request, env, isHttps) {
+  const clientSecret = env.GOOGLE_CLIENT_SECRET;
+  if (!clientSecret) {
+    return jsonResponse(
+      {
+        error: 'MISSING_GOOGLE_SECRET',
+        message: 'GOOGLE_CLIENT_SECRET is not configured on the server.',
+      },
+      400
+    );
+  }
+  let body;
+  try {
+    body = await request.json();
+  } catch {
+    return jsonResponse({ error: 'Invalid JSON' }, 400);
+  }
+  const code = body?.code;
+  if (!code || typeof code !== 'string') {
+    return jsonResponse({ error: 'Missing authorization code' }, 400);
+  }
+
+  const clientId = env.GOOGLE_CLIENT_ID || DEFAULT_GOOGLE_CLIENT_ID;
+  const params = new URLSearchParams({
+    code,
+    client_id: clientId,
+    client_secret: clientSecret,
+    redirect_uri: 'postmessage',
+    grant_type: 'authorization_code',
+  });
+
+  const tokenResp = await fetch('https://oauth2.googleapis.com/token', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+    body: params.toString(),
+  });
+  const tokenData = await tokenResp.json();
+  if (!tokenResp.ok || !tokenData.access_token) {
+    return jsonResponse(
+      {
+        error: tokenData?.error || 'OAUTH_EXCHANGE_FAILED',
+        message: tokenData?.error_description || 'Failed to exchange Google authorization code.',
+      },
+      400
+    );
+  }
+
+  const extraHeaders = {};
+  if (tokenData.refresh_token) {
+    const sealed = await encryptRefreshToken(tokenData.refresh_token, clientSecret);
+    extraHeaders['Set-Cookie'] = buildSessionCookie(sealed, GDRIVE_COOKIE_MAX_AGE, isHttps);
+  }
+
+  return jsonResponse(
+    {
+      access_token: tokenData.access_token,
+      expires_in: tokenData.expires_in || 3600,
+      has_refresh_token: Boolean(tokenData.refresh_token),
+    },
+    200,
+    extraHeaders
+  );
+}
+
+async function handleGoogleRefresh(request, env, isHttps) {
+  const clientSecret = env.GOOGLE_CLIENT_SECRET;
+  if (!clientSecret) {
+    return jsonResponse({ error: 'MISSING_GOOGLE_SECRET' }, 400);
+  }
+  const rawCookie = getCookie(request, GDRIVE_COOKIE_NAME);
+  if (!rawCookie) {
+    return jsonResponse({ error: 'NO_SESSION' }, 401);
+  }
+  const refreshToken = await decryptRefreshToken(rawCookie, clientSecret);
+  if (!refreshToken) {
+    return jsonResponse(
+      { error: 'INVALID_SESSION' },
+      401,
+      { 'Set-Cookie': buildSessionCookie('', 0, isHttps) }
+    );
+  }
+
+  const clientId = env.GOOGLE_CLIENT_ID || DEFAULT_GOOGLE_CLIENT_ID;
+  const params = new URLSearchParams({
+    client_id: clientId,
+    client_secret: clientSecret,
+    refresh_token: refreshToken,
+    grant_type: 'refresh_token',
+  });
+
+  const tokenResp = await fetch('https://oauth2.googleapis.com/token', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+    body: params.toString(),
+  });
+  const tokenData = await tokenResp.json();
+  if (!tokenResp.ok || !tokenData.access_token) {
+    const clearHeaders =
+      tokenData?.error === 'invalid_grant'
+        ? { 'Set-Cookie': buildSessionCookie('', 0, isHttps) }
+        : {};
+    return jsonResponse(
+      {
+        error: tokenData?.error || 'REFRESH_FAILED',
+        message: tokenData?.error_description || 'Could not refresh Google session.',
+      },
+      401,
+      clearHeaders
+    );
+  }
+
+  const extraHeaders = {};
+  if (tokenData.refresh_token) {
+    const sealed = await encryptRefreshToken(tokenData.refresh_token, clientSecret);
+    extraHeaders['Set-Cookie'] = buildSessionCookie(sealed, GDRIVE_COOKIE_MAX_AGE, isHttps);
+  }
+
+  return jsonResponse(
+    {
+      access_token: tokenData.access_token,
+      expires_in: tokenData.expires_in || 3600,
+    },
+    200,
+    extraHeaders
+  );
 }
 
 async function handleAnalyzePhoto(request, env) {
@@ -168,6 +367,21 @@ async function handleAnalyzePhoto(request, env) {
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
+    const isHttps = url.protocol === 'https:';
+
+    if (url.pathname === '/api/auth/google/exchange' && request.method === 'POST') {
+      return handleGoogleExchange(request, env, isHttps);
+    }
+
+    if (url.pathname === '/api/auth/google/refresh' && request.method === 'POST') {
+      return handleGoogleRefresh(request, env, isHttps);
+    }
+
+    if (url.pathname === '/api/auth/google/logout' && request.method === 'POST') {
+      return jsonResponse({ ok: true }, 200, {
+        'Set-Cookie': buildSessionCookie('', 0, isHttps),
+      });
+    }
 
     // POST /api/analyze-warband-photo -> detect miniatures & suggest warband
     if (url.pathname === '/api/analyze-warband-photo' && request.method === 'POST') {

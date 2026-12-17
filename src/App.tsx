@@ -1,5 +1,5 @@
-import React, { useEffect, useMemo, useState } from 'react';
-import { BookOpen, Castle, Dices, Download, Settings, Shield, Swords } from 'lucide-react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { BookOpen, Castle, Cloud, CloudOff, Dices, Download, RefreshCw, Settings, Shield, Swords } from 'lucide-react';
 import { BattleView } from './components/BattleView';
 import { CampaignView } from './components/CampaignView';
 import { CloudSyncModal, type TransferMode } from './components/CloudSyncModal';
@@ -10,6 +10,13 @@ import { RosterView } from './components/RosterView';
 import { RuleInspectorModal, type InspectedRule } from './components/RuleInspectorModal';
 import { useI18n, type Language } from './i18n';
 import type { ActiveAftermathState, Warband } from './types/game';
+import {
+  getGoogleLastSyncAt,
+  getGoogleToken,
+  isGoogleAutoSyncEnabled,
+  syncWarbandsWithGoogleDrive,
+  type CloudSyncStatus,
+} from './utils/cloudSync';
 import { calculateWarbandRating } from './utils/rulesEngine';
 import { loadAppState, saveAppState, type AppStorageState } from './utils/storage';
 import { decodeWarbandFromParam, fetchWarbandFromShortId } from './utils/warbandShareLink';
@@ -103,9 +110,113 @@ export const App: React.FC = () => {
     return () => window.removeEventListener('storage', onStorage);
   }, []);
 
+  const [syncStatus, setSyncStatus] = useState<CloudSyncStatus>(() =>
+    typeof navigator !== 'undefined' && !navigator.onLine
+      ? 'offline'
+      : isGoogleAutoSyncEnabled() || getGoogleToken()
+      ? 'syncing'
+      : 'disconnected'
+  );
+  const [lastSyncAt, setLastSyncAt] = useState<string | null>(() => getGoogleLastSyncAt());
+  const appStateRef = useRef(appState);
+  appStateRef.current = appState;
+  const skipNextPushRef = useRef(false);
+  const syncTimerRef = useRef<number | null>(null);
+
+  const runCloudSync = useCallback(async (pushOnly = false) => {
+    if (typeof navigator !== 'undefined' && !navigator.onLine) {
+      setSyncStatus('offline');
+      return;
+    }
+    setSyncStatus('syncing');
+    try {
+      const result = await syncWarbandsWithGoogleDrive(
+        appStateRef.current.warbands,
+        appStateRef.current.deletedWarbands,
+        { pushOnly }
+      );
+      if (!result) {
+        setSyncStatus('disconnected');
+        return;
+      }
+      setLastSyncAt(result.lastSyncAt);
+      if (result.pulledChanges) {
+        skipNextPushRef.current = true;
+        setAppState((prev) => {
+          const stillExists =
+            prev.activeWarbandId && result.warbands.some((w) => w.id === prev.activeWarbandId);
+          return {
+            warbands: result.warbands,
+            activeWarbandId: stillExists ? prev.activeWarbandId : result.warbands[0]?.id ?? null,
+            deletedWarbands: result.deleted,
+          };
+        });
+      }
+      setSyncStatus('synced');
+    } catch {
+      setSyncStatus(typeof navigator !== 'undefined' && !navigator.onLine ? 'offline' : 'error');
+    }
+  }, []);
+
   useEffect(() => {
     saveAppState(appState);
   }, [appState]);
+
+  // Initial pull/merge from Google Drive on app boot
+  useEffect(() => {
+    runCloudSync(false);
+  }, [runCloudSync]);
+
+  // Debounced auto-push whenever warbands or deletions change
+  useEffect(() => {
+    if (skipNextPushRef.current) {
+      skipNextPushRef.current = false;
+      return;
+    }
+    const connected = isGoogleAutoSyncEnabled() || Boolean(getGoogleToken());
+    if (!connected) return;
+
+    if (syncTimerRef.current) {
+      window.clearTimeout(syncTimerRef.current);
+    }
+    syncTimerRef.current = window.setTimeout(() => {
+      syncTimerRef.current = null;
+      runCloudSync(false);
+    }, 2500);
+
+    return () => {
+      if (syncTimerRef.current) {
+        window.clearTimeout(syncTimerRef.current);
+      }
+    };
+  }, [appState.warbands, appState.deletedWarbands, runCloudSync]);
+
+  // Flush pending sync when coming back online or hiding the tab
+  useEffect(() => {
+    const onOnline = () => {
+      if (isGoogleAutoSyncEnabled() || getGoogleToken()) {
+        runCloudSync(false);
+      } else {
+        setSyncStatus('disconnected');
+      }
+    };
+    const onOffline = () => setSyncStatus('offline');
+    const onVisibility = () => {
+      if (document.visibilityState === 'hidden' && syncTimerRef.current) {
+        window.clearTimeout(syncTimerRef.current);
+        syncTimerRef.current = null;
+        runCloudSync(true);
+      }
+    };
+    window.addEventListener('online', onOnline);
+    window.addEventListener('offline', onOffline);
+    document.addEventListener('visibilitychange', onVisibility);
+    return () => {
+      window.removeEventListener('online', onOnline);
+      window.removeEventListener('offline', onOffline);
+      document.removeEventListener('visibilitychange', onVisibility);
+    };
+  }, [runCloudSync]);
 
   useEffect(() => {
     if (typeof window === 'undefined') return;
@@ -197,6 +308,51 @@ export const App: React.FC = () => {
           <button
             type="button"
             className="btn-icon"
+            onClick={() => setTransferMode('sync')}
+            aria-label={t('cloudSync')}
+            title={
+              syncStatus === 'synced'
+                ? lang === 'es'
+                  ? 'Google Drive sincronizado'
+                  : 'Google Drive synced'
+                : syncStatus === 'syncing'
+                ? lang === 'es'
+                  ? 'Sincronizando...'
+                  : 'Syncing...'
+                : syncStatus === 'offline'
+                ? lang === 'es'
+                  ? 'Sin conexión (guardado local)'
+                  : 'Offline (saved locally)'
+                : syncStatus === 'error'
+                ? lang === 'es'
+                  ? 'Error de sincronización'
+                  : 'Sync error'
+                : lang === 'es'
+                ? 'Conectar Google Drive (Auto-Sync)'
+                : 'Connect Google Drive (Auto-Sync)'
+            }
+            style={{
+              color:
+                syncStatus === 'synced'
+                  ? 'var(--plague, #22c55e)'
+                  : syncStatus === 'error'
+                  ? 'var(--danger, #ef4444)'
+                  : syncStatus === 'offline'
+                  ? 'var(--warning, #f59e0b)'
+                  : undefined,
+            }}
+          >
+            {syncStatus === 'offline' ? (
+              <CloudOff size={20} aria-hidden="true" />
+            ) : syncStatus === 'syncing' ? (
+              <RefreshCw size={19} className="spin" aria-hidden="true" />
+            ) : (
+              <Cloud size={20} aria-hidden="true" />
+            )}
+          </button>
+          <button
+            type="button"
+            className="btn-icon"
             onClick={() => setShowDiceTray(true)}
             aria-label={t('openDiceTray')}
             title={t('openDiceTray')}
@@ -250,6 +406,10 @@ export const App: React.FC = () => {
                 return {
                   warbands: remaining,
                   activeWarbandId: remaining[0]?.id ?? null,
+                  deletedWarbands: {
+                    ...(prev.deletedWarbands || {}),
+                    [id]: new Date().toISOString(),
+                  },
                 };
               })
             }
@@ -354,8 +514,17 @@ export const App: React.FC = () => {
         mode={transferMode}
         onClose={() => setTransferMode(null)}
         warbands={appState.warbands}
-        onImportWarbands={(wbs) =>
-          setAppState({ warbands: wbs, activeWarbandId: wbs[0]?.id ?? null })
+        deletedWarbands={appState.deletedWarbands}
+        syncStatus={syncStatus}
+        lastSyncAt={lastSyncAt}
+        onTriggerSync={() => runCloudSync(false)}
+        onSyncStatusChange={(st) => setSyncStatus(st)}
+        onImportWarbands={(wbs, deleted) =>
+          setAppState((prev) => ({
+            warbands: wbs,
+            activeWarbandId: wbs[0]?.id ?? null,
+            deletedWarbands: deleted ?? prev.deletedWarbands,
+          }))
         }
       />
 

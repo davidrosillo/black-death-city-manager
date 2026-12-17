@@ -6,6 +6,7 @@ const STORAGE_KEY = 'bdc_v111_warbands_state_v1';
 export interface AppStorageState {
   warbands: Warband[];
   activeWarbandId: string | null;
+  deletedWarbands?: Record<string, string>; // id -> ISO deletedAt tombstone
 }
 
 export function createDemoWarband(): Warband {
