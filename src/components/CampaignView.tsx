@@ -1244,7 +1244,11 @@ export const CampaignView: React.FC<CampaignViewProps> = ({
               <h2>{t('battleLogTitle')} ({warband.campaignLog.length})</h2>
             </div>
             {warband.campaignLog.length === 0 ? (
-              <p className="muted">No battles recorded in this campaign yet.</p>
+              <p className="muted">
+                {lang === 'es'
+                  ? 'Aún no hay batallas registradas en esta campaña.'
+                  : 'No battles recorded in this campaign yet.'}
+              </p>
             ) : (
               warband.campaignLog.map((rec) => (
                 <div key={rec.id} className="card-elevated small">

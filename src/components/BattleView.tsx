@@ -430,25 +430,41 @@ export const BattleView: React.FC<BattleViewProps> = ({
           <div className="card-elevated">
             <div className="row-between">
               <strong>
-                Underdog:{' '}
+                {lang === 'es' ? 'Desventaja (Underdog): ' : 'Underdog: '}
                 {underdogSide === 'us'
-                  ? 'Our Warband'
+                  ? lang === 'es'
+                    ? 'Nuestra Banda'
+                    : 'Our Warband'
                   : underdogSide === 'opponent'
-                  ? 'Opponent'
+                  ? lang === 'es'
+                    ? 'Rival'
+                    : 'Opponent'
+                  : lang === 'es'
+                  ? 'Empate (Desempate)'
                   : 'Tie (Roll-off)'}
               </strong>
-              <span className="badge">WR Difference: {ratingDiff}</span>
+              <span className="badge">
+                {lang === 'es' ? `Diferencia WR: ${ratingDiff}` : `WR Difference: ${ratingDiff}`}
+              </span>
             </div>
             {underdogRollCount > 0 ? (
               <div className="stack">
                 <div className="row-between">
                   <span className="small muted">
-                    {underdogSide === 'us' ? 'We get' : 'Opponent gets'}{' '}
-                    <strong>{underdogRollCount}</strong> Underdog Bonus roll(s).
+                    {underdogSide === 'us'
+                      ? lang === 'es'
+                        ? 'Obtenemos'
+                        : 'We get'
+                      : lang === 'es'
+                      ? 'El rival obtiene'
+                      : 'Opponent gets'}{' '}
+                    <strong>{underdogRollCount}</strong>{' '}
+                    {lang === 'es' ? 'tirada(s) de Bonificación Underdog.' : 'Underdog Bonus roll(s).'}
                   </span>
                   {underdogSide === 'us' && (
                     <button type="button" className="btn btn-sm btn-gold" onClick={rollUnderdogBonuses}>
-                      <Dices size={14} aria-hidden="true" /> Roll Bonuses
+                      <Dices size={14} aria-hidden="true" />{' '}
+                      {lang === 'es' ? 'Tirar Bonificaciones' : 'Roll Bonuses'}
                     </button>
                   )}
                 </div>
@@ -459,7 +475,11 @@ export const BattleView: React.FC<BattleViewProps> = ({
                 ))}
               </div>
             ) : (
-              <span className="small muted">Difference &lt; 100 WR: no Underdog bonuses.</span>
+              <span className="small muted">
+                {lang === 'es'
+                  ? 'Diferencia < 100 WR: sin bonificaciones de Underdog.'
+                  : 'Difference < 100 WR: no Underdog bonuses.'}
+              </span>
             )}
           </div>
 
@@ -944,7 +964,11 @@ export const BattleView: React.FC<BattleViewProps> = ({
                 </div>
               </div>
               <div className="stack" style={{ gap: '0.15rem', alignItems: 'center' }}>
-                <span className="small muted">{battle.opponentName}</span>
+                <span className="small muted">
+                  {battle.opponentName === 'Rival Warband' && lang === 'es'
+                    ? 'Banda rival'
+                    : battle.opponentName}
+                </span>
                 <div className="life-stepper">
                   <button
                     type="button"
@@ -1038,7 +1062,7 @@ export const BattleView: React.FC<BattleViewProps> = ({
               <ArrowLeft size={14} aria-hidden="true" /> {lang === 'es' ? 'Ronda Ant.' : 'Prev Round'}
             </button>
             <button type="button" className="btn btn-sm btn-gold" onClick={advanceRound}>
-              <RotateCcw size={14} aria-hidden="true" /> Next Round
+              <RotateCcw size={14} aria-hidden="true" /> {t('nextRound')}
             </button>
           </div>
         </div>
@@ -1498,7 +1522,7 @@ export const BattleView: React.FC<BattleViewProps> = ({
 
               <div className="row-wrap" style={{ marginTop: '0.25rem' }}>
                 <span className="small muted">
-                  Scenario XP:{' '}
+                  {lang === 'es' ? 'XP Escenario:' : 'Scenario XP:'}{' '}
                   <strong>+{(battle.scenarioBonusXpByFighter ?? {})[f.instanceId] ?? 0}</strong>
                 </span>
                 {activeScenario.id === 'deadly_encounter' && (
@@ -1517,7 +1541,7 @@ export const BattleView: React.FC<BattleViewProps> = ({
                       }))
                     }
                   >
-                    +10 First Blood
+                    {lang === 'es' ? '+10 Primera Sangre' : '+10 First Blood'}
                   </button>
                 )}
                 {(activeScenario.id === 'plunder' || activeScenario.id === 'search_the_ruins') && (

@@ -429,10 +429,13 @@ export const RosterView: React.FC<RosterViewProps> = ({
           </div>
           <button type="button" className="btn btn-sm" onClick={() => setShowStashModal(true)}>
             <Coins size={15} aria-hidden="true" />{' '}
-            {t('stashBtn', {
-              items: activeWarband.stash.length,
-              leeches: activeWarband.jarsOfLeeches,
-            })}
+            {lang === 'es'
+              ? `Alijo (${activeWarband.stash.length} obj. · ${activeWarband.jarsOfLeeches} ${
+                  activeWarband.jarsOfLeeches === 1 ? 'Frasco' : 'Frascos'
+                })`
+              : `Stash (${activeWarband.stash.length} items · ${activeWarband.jarsOfLeeches} ${
+                  activeWarband.jarsOfLeeches === 1 ? 'Jar' : 'Jars'
+                })`}
           </button>
         </div>
 

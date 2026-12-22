@@ -603,10 +603,16 @@ export const App: React.FC = () => {
               <strong>
                 {lang === 'es' ? 'Instalar App (Modo Offline)' : 'Install App (Offline Mode)'}
               </strong>
-              {isInstalled && <span className="badge badge-plague">Installed ✓</span>}
+              {isInstalled && (
+                <span className="badge badge-plague">
+                  {lang === 'es' ? 'Instalada ✓' : 'Installed ✓'}
+                </span>
+              )}
             </div>
             <p className="small muted">
-              Install on Android/desktop to run 100% offline (only Google Drive sync requires internet).
+              {lang === 'es'
+                ? 'Instálala en Android o escritorio para usarla 100% sin conexión (solo la sincronización con Google Drive requiere internet).'
+                : 'Install on Android/desktop to run 100% offline (only Google Drive sync requires internet).'}
             </p>
             {installPrompt ? (
               <button
@@ -626,8 +632,17 @@ export const App: React.FC = () => {
               </button>
             ) : !isInstalled ? (
               <span className="small muted">
-                If no install prompt appears, open your browser menu (⋮) and tap{' '}
-                <strong>Install app</strong> / <strong>Add to Home screen</strong>.
+                {lang === 'es' ? (
+                  <>
+                    Si no aparece el aviso, abre el menú del navegador (⋮) y pulsa{' '}
+                    <strong>Instalar aplicación</strong> / <strong>Añadir a pantalla de inicio</strong>.
+                  </>
+                ) : (
+                  <>
+                    If no install prompt appears, open your browser menu (⋮) and tap{' '}
+                    <strong>Install app</strong> / <strong>Add to Home screen</strong>.
+                  </>
+                )}
               </span>
             ) : null}
           </div>
