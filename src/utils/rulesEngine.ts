@@ -498,9 +498,21 @@ export function validateWarband(warband: Warband): ValidationIssue[] {
       rareCounts[id] = rareCounts[id] ?? { name, count: 0, limit: rareLimit };
       rareCounts[id].count += 1;
     };
+    for (const mId of f.meleeIds) {
+      const mw = MELEE_WEAPONS[mId];
+      if (mw && 'rareLimit' in mw) {
+        checkRare(mw.id, mw.name, (mw as { rareLimit?: number }).rareLimit);
+      }
+    }
     if (f.rangedId && RANGED_WEAPONS[f.rangedId]) {
       const rw = RANGED_WEAPONS[f.rangedId];
       checkRare(rw.id, rw.name, rw.rareLimit);
+    }
+    if (f.armourId && ARMOURS[f.armourId]) {
+      const ar = ARMOURS[f.armourId];
+      if ('rareLimit' in ar) {
+        checkRare(ar.id, ar.name, (ar as { rareLimit?: number }).rareLimit);
+      }
     }
     for (const iId of f.itemIds) {
       const it = ITEMS[iId];
@@ -542,6 +554,14 @@ export function validateWarband(warband: Warband): ValidationIssue[] {
     issues.push({
       severity: 'error',
       message: `Armourer solo permite Full-Plate en hasta 3 Henchmen (${armourerPlateHenchmen}/3).`,
+    });
+  }
+
+  const maxUpgrades = getStrongholdLevel(warband.battlesFought).maxUpgrades;
+  if (warband.strongholdUpgradeIds.length > maxUpgrades) {
+    issues.push({
+      severity: 'error',
+      message: `Límite de mejoras de fortaleza excedido (${warband.strongholdUpgradeIds.length}/${maxUpgrades}).`,
     });
   }
 
@@ -595,14 +615,15 @@ export function getAvailableWargearForFighter(fighter: OwnedFighter, warband: Wa
 export function getEligibleSkills(fighter: OwnedFighter, warband: Warband): Skill[] {
   const kws = getEffectiveFighterKeywords(fighter);
   const isLeaderOrChamp = kws.includes('Leader') || kws.includes('Champion');
-  const takenElsewhere = new Set(
-    warband.fighters
-      .filter((other) => other.instanceId !== fighter.instanceId)
-      .flatMap((other) => other.skillIds)
+  const takenAnywhere = new Set(
+    warband.fighters.flatMap((other) => other.skillIds)
   );
+  for (const ownId of fighter.skillIds) {
+    takenAnywhere.add(ownId);
+  }
 
   return SKILLS.filter((sk) => {
-    if (takenElsewhere.has(sk.id)) return false;
+    if (takenAnywhere.has(sk.id)) return false;
     if (sk.factionId === 'veteran') return true;
     if (sk.factionId !== warband.factionId) return false;
     if (sk.leadersAndChampionsOnly && !isLeaderOrChamp) return false;

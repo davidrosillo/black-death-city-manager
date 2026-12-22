@@ -271,12 +271,33 @@ export const CampaignView: React.FC<CampaignViewProps> = ({
     fighterId: string,
     preFighter: OwnedFighter,
     nextFighters: OwnedFighter[],
-    msg: string
+    msg: string,
+    newInjuryId?: string
   ): Warband => {
     const cur = wb.activeAftermath ?? createEmptyAftermath();
+    let finalFighters = nextFighters;
+    const extraLogs: string[] = [];
+    const hasLeader = finalFighters.some((f) => getEffectiveFighterKeywords(f).includes('Leader'));
+    if (!hasLeader) {
+      const champions = finalFighters
+        .filter((f) => {
+          const kws = getEffectiveFighterKeywords(f);
+          return kws.includes('Champion') && !kws.includes('Leader');
+        })
+        .sort((a, b) => b.experience - a.experience);
+      if (champions.length > 0) {
+        const promoted = champions[0];
+        finalFighters = finalFighters.map((f) =>
+          f.instanceId === promoted.instanceId ? { ...f, assumingCommand: true } : f
+        );
+        extraLogs.push(
+          `${promoted.customName} assumes command as Leader (The Burden of Command: +d6 XP in Step 3)!`
+        );
+      }
+    }
     return {
       ...wb,
-      fighters: nextFighters,
+      fighters: finalFighters,
       activeAftermath: {
         ...cur,
         injuryResolvedIds: cur.injuryResolvedIds.includes(fighterId)
@@ -286,7 +307,10 @@ export const CampaignView: React.FC<CampaignViewProps> = ({
           ...cur.injurySnapshots,
           [fighterId]: cur.injurySnapshots[fighterId] ?? preFighter,
         },
-        injuryLog: [msg, ...cur.injuryLog],
+        newInjuryInstanceIds: newInjuryId
+          ? [...(cur.newInjuryInstanceIds ?? []), newInjuryId]
+          : cur.newInjuryInstanceIds,
+        injuryLog: [...extraLogs, msg, ...cur.injuryLog],
         takenDownIds: cur.takenDownIds.filter((id) => id !== fighterId),
       },
     };
@@ -334,6 +358,7 @@ export const CampaignView: React.FC<CampaignViewProps> = ({
       const kws = getEffectiveFighterKeywords(target);
       let msg = '';
 
+      let newInjuryId: string | undefined;
       if (entry.id === 'killed') {
         if (target.itemIds.includes('cur_ivory_memento_mori')) {
           target.itemIds = target.itemIds.filter((id) => id !== 'cur_ivory_memento_mori');
@@ -350,10 +375,11 @@ export const CampaignView: React.FC<CampaignViewProps> = ({
         } else {
           const pRoll = permRoll ?? rollD6();
           const isPerm = pRoll === 1 && !kws.includes('Aristocrat');
+          newInjuryId = uid('inj');
           target.injuries = [
             ...target.injuries,
             {
-              instanceId: uid('inj'),
+              instanceId: newInjuryId,
               injuryId: entry.id,
               name: entry.name,
               permanent: isPerm,
@@ -387,7 +413,7 @@ export const CampaignView: React.FC<CampaignViewProps> = ({
         msg = `${target.customName}: d66=${r} Full Recovery.`;
       }
 
-      return recordInjuryUpdate(wb, fighterId, preFighter, nextFighters, msg);
+      return recordInjuryUpdate(wb, fighterId, preFighter, nextFighters, msg, newInjuryId);
     });
   };
 
@@ -574,7 +600,8 @@ export const CampaignView: React.FC<CampaignViewProps> = ({
         const killsXp = (cur.killsMap[f.instanceId] ?? 0) * 5;
         const scenarioXp = cur.payload.scenarioBonusXpByFighter?.[f.instanceId] ?? 0;
         const fastLearner = f.skillIds.includes('vet_fast_learner') ? (entry?.fast ?? 1) : 0;
-        const gained = surv + lessons + killsXp + scenarioXp + fastLearner;
+        const burdenOfCommand = f.assumingCommand ? rollD6() : 0;
+        const gained = surv + lessons + killsXp + scenarioXp + fastLearner + burdenOfCommand;
         const newExp = f.experience + gained;
         const newRank = getFighterRank(newExp);
         const rankDiff = Math.max(0, newRank - oldRank);
@@ -585,6 +612,7 @@ export const CampaignView: React.FC<CampaignViewProps> = ({
             (killsXp ? ` +${killsXp}(Kills)` : '') +
             (scenarioXp ? ` +${scenarioXp}(Scenario)` : '') +
             (fastLearner ? ` +${fastLearner}(FastLearner)` : '') +
+            (burdenOfCommand ? ` +${burdenOfCommand}(BurdenOfCommand)` : '') +
             ` = +${gained} XP -> ${newExp} XP (Rank ${newRank})` +
             (rankDiff > 0 ? ` ★ LEVEL UP! +${rankDiff} pending advance(s)` : '')
         );
@@ -908,11 +936,13 @@ export const CampaignView: React.FC<CampaignViewProps> = ({
   const recuperateAllInjuries = () => {
     onUpdateWarband((wb) => {
       const cur = wb.activeAftermath ?? createEmptyAftermath();
+      if (cur.recuperatedDone) return wb;
+      const newIds = new Set(cur.newInjuryInstanceIds ?? []);
       const logs: string[] = [];
       const nextFighters = wb.fighters.map((f) => {
         if (f.injuries.length === 0) return f;
         const remaining = f.injuries.filter((inj) => {
-          if (inj.permanent) return true;
+          if (inj.permanent || newIds.has(inj.instanceId)) return true;
           const r = rollD6();
           if (r >= 5) {
             logs.push(`${f.customName}: ${inj.name} healed (d6=${r}).`);
@@ -924,13 +954,14 @@ export const CampaignView: React.FC<CampaignViewProps> = ({
         return { ...f, injuries: remaining };
       });
       if (logs.length === 0) {
-        logs.push('No fighters currently have temporary injuries to recuperate.');
+        logs.push('No recoverable temporary injuries from previous battles.');
       }
       return {
         ...wb,
         fighters: nextFighters,
         activeAftermath: {
           ...cur,
+          recuperatedDone: true,
           downtimeLog: [...logs, ...cur.downtimeLog],
         },
       };
@@ -1851,9 +1882,20 @@ export const CampaignView: React.FC<CampaignViewProps> = ({
             <div className="stack">
               <h3>{lang === 'es' ? 'Paso 6: Tiempo entre batallas' : 'Step 6: Downtime'}</h3>
               <div className="row-wrap">
-                <button type="button" className="btn" onClick={recuperateAllInjuries}>
+                <button
+                  type="button"
+                  className="btn"
+                  disabled={Boolean(curAf.recuperatedDone)}
+                  onClick={recuperateAllInjuries}
+                >
                   <HeartPulse size={16} aria-hidden="true" />{' '}
-                  {lang === 'es' ? 'Recuperar lesiones temporales (5-6)' : 'Recuperate Temporary Injuries (5-6)'}
+                  {curAf.recuperatedDone
+                    ? lang === 'es'
+                      ? 'Lesiones comprobadas'
+                      : 'Injuries Recuperated'
+                    : lang === 'es'
+                    ? 'Recuperar lesiones temporales (5-6)'
+                    : 'Recuperate Temporary Injuries (5-6)'}
                 </button>
                 <button type="button" className="btn" onClick={onGoToRoster}>
                   {lang === 'es' ? 'Ir a la Banda (Reclutar / Comprar / Vender / Subir de Nivel)' : 'Go to Warband (Recruit / Buy / Sell / Level Up)'}

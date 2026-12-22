@@ -153,10 +153,17 @@ export const RosterView: React.FC<RosterViewProps> = ({
     const cost = freeRecruitMode ? 0 : getFighterTotalCost(starter, activeWarband);
     if (activeWarband.silver < cost) return;
 
+    const recruitedTpl = getTemplate(templateId);
+    const isNewLeader = recruitedTpl?.keywords.includes('Leader') ?? false;
     onUpdateWarband((wb) => ({
       ...wb,
       silver: wb.silver - cost,
-      fighters: [...wb.fighters, starter],
+      fighters: [
+        ...(isNewLeader
+          ? wb.fighters.map((f) => (f.assumingCommand ? { ...f, assumingCommand: false } : f))
+          : wb.fighters),
+        starter,
+      ],
     }));
     setShowAddFighter(false);
     setEditorInitialSection('gear');

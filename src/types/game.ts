@@ -422,6 +422,8 @@ export interface ActiveAftermathState {
   injuryResolvedIds: string[];
   injurySnapshots: Record<string, OwnedFighter>;
   injuryLog: string[];
+  newInjuryInstanceIds?: string[];
+  recuperatedDone?: boolean;
   xpAwarded: boolean;
   xpPreSnapshot?: Record<string, { experience: number; pendingAdvances: number }>;
   xpLog: string[];

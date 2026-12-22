@@ -18,27 +18,44 @@ function pickRandom<T>(arr: T[]): T | undefined {
   return arr[Math.floor(Math.random() * arr.length)];
 }
 
-function assignStartingSkillsAndSpells(fighter: OwnedFighter): OwnedFighter {
+function assignStartingSkillsAndSpells(
+  fighter: OwnedFighter,
+  warband?: Warband
+): OwnedFighter {
   const tpl = getTemplate(fighter.templateId);
   if (!tpl) return fighter;
 
   let next = { ...fighter };
   const kws = getEffectiveFighterKeywords(next);
+  const isLeaderOrChamp = kws.includes('Leader') || kws.includes('Champion');
+  const takenInWarband = new Set(
+    (warband?.fighters ?? [])
+      .filter((other) => other.instanceId !== next.instanceId)
+      .flatMap((other) => other.skillIds)
+  );
 
   // Pick starting skills
   if (tpl.startingSkillPicks > 0 && next.skillIds.length < tpl.startingSkillPicks) {
     const eligible = SKILLS.filter((sk) => {
-      if (sk.factionId && sk.factionId !== tpl.factionId) return false;
+      if (takenInWarband.has(sk.id) || next.skillIds.includes(sk.id)) return false;
+      if (sk.factionId !== 'veteran' && sk.factionId !== tpl.factionId) return false;
+      if (sk.leadersAndChampionsOnly && !isLeaderOrChamp) return false;
       if (sk.requiredKeywords && !sk.requiredKeywords.every((rk) => kws.includes(rk))) {
         return false;
       }
-      return !next.skillIds.includes(sk.id);
+      return true;
     });
-    const pool = [...eligible];
+    // Prefer faction skills first, then veteran skills if needed
+    const factionFirst = eligible.filter((s) => s.factionId === tpl.factionId);
+    const veteranPool = eligible.filter((s) => s.factionId === 'veteran');
+    const pool = factionFirst.length >= tpl.startingSkillPicks - next.skillIds.length
+      ? [...factionFirst]
+      : [...factionFirst, ...veteranPool];
     while (next.skillIds.length < tpl.startingSkillPicks && pool.length > 0) {
       const idx = Math.floor(Math.random() * pool.length);
       const picked = pool.splice(idx, 1)[0];
       next = { ...next, skillIds: [...next.skillIds, picked.id] };
+      takenInWarband.add(picked.id);
     }
   }
 
@@ -105,7 +122,15 @@ function equipFighterWithinBudget(
 
   // 3. Armour for high/medium priority if affordable
   if (!next.armourId && avail.armour.length > 0 && priority !== 'basic') {
-    const affordableArmour = avail.armour.filter((a) => a && a.cost <= maxSpend - spent);
+    const equippedRanged = next.rangedId
+      ? avail.ranged.find((r) => r.id === next.rangedId)
+      : undefined;
+    const hasTwoHandedRanged =
+      equippedRanged?.traits.includes('Two-handed') &&
+      equippedRanged.id !== 'brace_of_pistols';
+    const affordableArmour = avail.armour.filter(
+      (a) => a && a.cost <= maxSpend - spent && !(hasTwoHandedRanged && a.id === 'full_plate')
+    );
     if (affordableArmour.length > 0) {
       const sorted = [...affordableArmour].sort((a, b) => a.cost - b.cost);
       const chosen = sorted[0];
@@ -127,7 +152,7 @@ export function generateAutomaticWarband(
   const wb = createNewWarband(finalName, factionId, origin.id);
 
   // Assign skills/spells to initial Leader
-  wb.fighters = wb.fighters.map((f) => assignStartingSkillsAndSpells(f));
+  wb.fighters = wb.fighters.map((f) => assignStartingSkillsAndSpells(f, wb));
 
   const factionTemplates = FIGHTER_TEMPLATES.filter((t) => t.factionId === factionId);
   const henchmenTpls = factionTemplates
@@ -147,16 +172,29 @@ export function generateAutomaticWarband(
     if (lim !== null && cur >= lim) return false;
     const tpl = getTemplate(tplId);
     if (!tpl) return false;
-    const roleCount = wb.fighters.filter((f) => getTemplate(f.templateId)?.role === tpl.role).length;
+    const roleCount = wb.fighters.filter((f) => {
+      const ft = getTemplate(f.templateId);
+      if (ft?.role !== tpl.role) return false;
+      if (tpl.role === 'Beast' && origin.id === 'the_hunt_descends' && ft.id === 'dire_wolf') {
+        return false;
+      }
+      return true;
+    }).length;
     if (tpl.role === 'Champion' && roleCount >= 3) return false;
     if (tpl.role === 'Brute' && roleCount >= 2) return false;
-    if (tpl.role === 'Beast' && roleCount >= 3) return false;
+    if (
+      tpl.role === 'Beast' &&
+      !(origin.id === 'the_hunt_descends' && tpl.id === 'dire_wolf') &&
+      roleCount >= 3
+    ) {
+      return false;
+    }
     return true;
   };
 
   const tryRecruit = (tplId: string): boolean => {
     if (!canRecruit(tplId)) return false;
-    const starter = assignStartingSkillsAndSpells(createStarterFighter(tplId, wb));
+    const starter = assignStartingSkillsAndSpells(createStarterFighter(tplId, wb), wb);
     const cost = getFighterTotalCost(starter, wb);
     if (wb.silver < cost) return false;
     wb.fighters.push(starter);
