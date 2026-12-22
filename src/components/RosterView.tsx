@@ -636,6 +636,32 @@ export const RosterView: React.FC<RosterViewProps> = ({
                       <div className="stat-cell">
                         <span className="stat-label">{t('statBw')}</span>
                         <span className="stat-val">{stats.bow ? `${stats.bow}+` : '-'}</span>
+                        {fighter.skillIds.includes('vet_steady_aim') &&
+                          ranged !== null &&
+                          stats.bow !== null && (
+                            <button
+                              type="button"
+                              className="rule-chip-btn"
+                              style={{ padding: '0.05rem 0.3rem', fontSize: '0.68rem', marginTop: '0.1rem' }}
+                              title={loc('Steady Aim')}
+                              onClick={() => {
+                                const effBow = Math.max(2, stats.bow! - 1);
+                                onInspectRule({
+                                  title: loc('Steady Aim'),
+                                  subtitle:
+                                    lang === 'es'
+                                      ? `Arco ${stats.bow}+ → ${effBow}+ sin mover`
+                                      : `Bow ${stats.bow}+ → ${effBow}+ if stationary`,
+                                  body:
+                                    lang === 'es'
+                                      ? `Suma 1 a las tiradas de ataque a distancia mientras no se haya movido en esa activación (pasando de ${stats.bow}+ a ${effBow}+ en el dado, máx. 2+).`
+                                      : `Add 1 to attack rolls for ranged attacks while this fighter has not moved in the same activation (improving ${stats.bow}+ to ${effBow}+, max 2+).`,
+                                });
+                              }}
+                            >
+                              {Math.max(2, stats.bow - 1)}+*
+                            </button>
+                          )}
                       </div>
                       <div className="stat-cell">
                         <span className="stat-label">{t('statAr')}</span>
