@@ -610,6 +610,32 @@ export const RosterView: React.FC<RosterViewProps> = ({
                       <div className="stat-cell">
                         <span className="stat-label">{t('statAr')}</span>
                         <span className="stat-val">{stats.armour ? `${stats.armour}+` : '-'}</span>
+                        {fighter.skillIds.includes('gm_shield_expert') &&
+                          fighter.itemIds.includes('shield') &&
+                          stats.armour !== null && (
+                            <button
+                              type="button"
+                              className="rule-chip-btn"
+                              style={{ padding: '0.05rem 0.3rem', fontSize: '0.68rem', marginTop: '0.1rem' }}
+                              title={loc('Shield Expert')}
+                              onClick={() => {
+                                const vsCharge = Math.max(2, stats.armour! - 1);
+                                onInspectRule({
+                                  title: loc('Shield Expert'),
+                                  subtitle:
+                                    lang === 'es'
+                                      ? `Armadura ${stats.armour}+ → ${vsCharge}+ contra Carga`
+                                      : `Armour ${stats.armour}+ → ${vsCharge}+ vs Charge`,
+                                  body:
+                                    lang === 'es'
+                                      ? `Si está equipado con Escudo, mejora su Armadura en +1 adicional (máx. 2+, pasando a ${vsCharge}+) solo mientras defiende contra un atacante que haya realizado un movimiento de Carga en esa activación.`
+                                      : `If equipped with a Shield, improves Armour by an additional 1 (max 2+, becoming ${vsCharge}+) only while defending against an attacker that made a Charge move this activation.`,
+                                });
+                              }}
+                            >
+                              {Math.max(2, stats.armour - 1)}+*
+                            </button>
+                          )}
                       </div>
                       <div className="stat-cell">
                         <span className="stat-label">{t('statIn')}</span>
