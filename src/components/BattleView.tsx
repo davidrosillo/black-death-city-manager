@@ -95,7 +95,7 @@ export const BattleView: React.FC<BattleViewProps> = ({
   }, [warband.campaignLog]);
 
   const setupKey = `bdc_battle_setup_v1_${warband.id}`;
-  const filtersKey = `bdc_battle_filters_v1_${warband.id}`;
+  const filtersKey = `bdc_battle_filters_v2_${warband.id}`;
 
   const loadSavedSetup = () => {
     try {
@@ -123,10 +123,17 @@ export const BattleView: React.FC<BattleViewProps> = ({
   const [underdogNotes, setUnderdogNotes] = useState<string[]>(() => initialSetup?.underdogNotes ?? []);
   const [customGroupCount, setCustomGroupCount] = useState<number | null>(() => initialSetup?.customGroupCount ?? null);
   const [groupAssignments, setGroupAssignments] = useState<Record<string, number>>(() => initialSetup?.groupAssignments ?? {});
-  const [reserveGroups, setReserveGroups] = useState<number[]>(() => initialSetup?.reserveGroups ?? []);
+  const [reserveGroups, setReserveGroups] = useState<number[]>(() => {
+    if (Array.isArray(initialSetup?.reserveGroups)) return initialSetup.reserveGroups;
+    const sc = SCENARIOS.find((s) => s.id === (initialSetup?.selectedScenarioId ?? SCENARIOS[0].id)) ?? SCENARIOS[0];
+    const n = Math.max(1, initialSetup?.customGroupCount ?? sc.battleGroups);
+    return n > 1 ? Array.from({ length: n - 1 }, (_, i) => i + 2) : [];
+  });
 
-  const [filterMode, setFilterMode] = useState<'all' | 'pending' | 'alive'>(() => initialFilters?.filterMode ?? 'all');
-  const [groupFilter, setGroupFilter] = useState<number | 'all' | 'reserve'>(() => initialFilters?.groupFilter ?? 'all');
+  const [filterMode, setFilterMode] = useState<'deployed' | 'pending' | 'alive' | 'all'>(
+    () => initialFilters?.filterMode ?? 'deployed'
+  );
+  const [showReservesOutsideStart, setShowReservesOutsideStart] = useState(false);
 
   useEffect(() => {
     if (warband.activeBattle) return;
@@ -160,9 +167,9 @@ export const BattleView: React.FC<BattleViewProps> = ({
 
   useEffect(() => {
     try {
-      localStorage.setItem(filtersKey, JSON.stringify({ filterMode, groupFilter }));
+      localStorage.setItem(filtersKey, JSON.stringify({ filterMode }));
     } catch {}
-  }, [filtersKey, filterMode, groupFilter]);
+  }, [filtersKey, filterMode]);
   const [showScenarioModal, setShowScenarioModal] = useState(false);
   const [showEndBattleModal, setShowEndBattleModal] = useState(false);
   const [endResult, setEndResult] = useState<'win' | 'loss' | 'draw'>('win');
@@ -189,14 +196,12 @@ export const BattleView: React.FC<BattleViewProps> = ({
 
   const rollRandomScenario = () => {
     const r = rollD6();
-    if (r <= 5) {
-      setSelectedScenarioId(SCENARIOS[r - 1].id);
-      setSelectedTwistIdx(0);
-    } else {
-      const sub = rollD6();
-      setSelectedScenarioId(sub <= 3 ? SCENARIOS[5].id : SCENARIOS[6].id);
-      setSelectedTwistIdx(0);
-    }
+    const picked = r <= 5 ? SCENARIOS[r - 1] : rollD6() <= 3 ? SCENARIOS[5] : SCENARIOS[6];
+    setSelectedScenarioId(picked.id);
+    setSelectedTwistIdx(0);
+    setCustomGroupCount(null);
+    const n = picked.battleGroups ?? 1;
+    setReserveGroups(n > 1 ? Array.from({ length: n - 1 }, (_, i) => i + 2) : []);
   };
 
   const rollRandomTwist = () => {
@@ -497,8 +502,13 @@ export const BattleView: React.FC<BattleViewProps> = ({
               id="scen-select"
               value={selectedScenarioId}
               onChange={(e) => {
-                setSelectedScenarioId(e.target.value);
+                const nextId = e.target.value;
+                setSelectedScenarioId(nextId);
                 setSelectedTwistIdx(0);
+                setCustomGroupCount(null);
+                const sc = SCENARIOS.find((s) => s.id === nextId);
+                const n = sc?.battleGroups ?? 1;
+                setReserveGroups(n > 1 ? Array.from({ length: n - 1 }, (_, i) => i + 2) : []);
               }}
             >
               {SCENARIOS.map((sc) => (
@@ -607,35 +617,44 @@ export const BattleView: React.FC<BattleViewProps> = ({
               );
             })()}
 
-            <div className="row-wrap" style={{ marginTop: '0.45rem' }}>
-              {Array.from({ length: setupGroupCount }, (_, i) => i + 1).map((g) => {
-                const count = setupEligibleFighters.filter(
-                  (f, idx) => getAssignedGroup(f.instanceId, idx) === g
-                ).length;
-                const isRes = reserveGroups.includes(g);
-                return (
-                  <button
-                    key={g}
-                    type="button"
-                    className={`toggle-chip ${isRes ? 'badge-warning' : ''}`}
-                    aria-pressed={isRes}
-                    onClick={() =>
-                      setReserveGroups((prev) =>
-                        isRes ? prev.filter((x) => x !== g) : [...prev, g]
-                      )
-                    }
-                  >
-                    {lang === 'es' ? `Grupo ${g}` : `Group ${g}`} ({count}):{' '}
-                    {isRes
-                      ? lang === 'es'
-                        ? 'En Reserva'
-                        : 'In Reserve'
-                      : lang === 'es'
-                      ? 'En Mesa'
-                      : 'On Field'}
-                  </button>
-                );
-              })}
+            <div className="stack" style={{ marginTop: '0.5rem', gap: '0.35rem' }}>
+              <div className="small">
+                <strong>
+                  {lang === 'es'
+                    ? 'Despliegue inicial (elige qué grupos empiezan en mesa y cuáles en reserva):'
+                    : 'Initial Deployment (choose which groups start on the field vs in reserve):'}
+                </strong>
+              </div>
+              <div className="row-wrap">
+                {Array.from({ length: setupGroupCount }, (_, i) => i + 1).map((g) => {
+                  const count = setupEligibleFighters.filter(
+                    (f, idx) => getAssignedGroup(f.instanceId, idx) === g
+                  ).length;
+                  const isRes = reserveGroups.includes(g);
+                  return (
+                    <button
+                      key={g}
+                      type="button"
+                      className={`toggle-chip ${isRes ? 'badge-warning' : 'badge-plague'}`}
+                      aria-pressed={!isRes}
+                      onClick={() =>
+                        setReserveGroups((prev) =>
+                          isRes ? prev.filter((x) => x !== g) : [...prev, g]
+                        )
+                      }
+                    >
+                      {lang === 'es' ? `Grupo ${g}` : `Group ${g}`} ({count}):{' '}
+                      {isRes
+                        ? lang === 'es'
+                          ? '⏳ En Reserva'
+                          : '⏳ In Reserve'
+                        : lang === 'es'
+                        ? '✓ Desplegado en mesa'
+                        : '✓ Deployed on Field'}
+                    </button>
+                  );
+                })}
+              </div>
             </div>
 
             <div className="stack" style={{ marginTop: '0.5rem', gap: '0.35rem' }}>
@@ -743,17 +762,16 @@ export const BattleView: React.FC<BattleViewProps> = ({
     });
   };
 
+  const deployedFighters = battleFighters.filter((f) => !battle.fighterStates[f.instanceId]?.inReserve);
   const filteredFighters = battleFighters.filter((f) => {
     const fs = battle.fighterStates[f.instanceId];
-    if (groupFilter === 'reserve') return Boolean(fs.inReserve);
-    if (groupFilter !== 'all' && fs.battleGroup !== groupFilter) return false;
+    if (filterMode === 'deployed') return !fs.inReserve;
     if (filterMode === 'pending')
       return !fs.activatedThisRound && !fs.takenDown && !fs.escapedWithTreasure && !fs.inReserve;
-    if (filterMode === 'alive') return !fs.takenDown && !fs.escapedWithTreasure;
+    if (filterMode === 'alive') return !fs.inReserve && !fs.takenDown && !fs.escapedWithTreasure;
     return true;
   });
 
-  const activeGroupCount = battle.totalBattleGroups ?? activeScenario.battleGroups;
   const reserveFighters = battleFighters.filter((f) => battle.fighterStates[f.instanceId]?.inReserve);
   const reserveGroupNumbers = Array.from(
     new Set(reserveFighters.map((f) => battle.fighterStates[f.instanceId].battleGroup))
@@ -1088,10 +1106,10 @@ export const BattleView: React.FC<BattleViewProps> = ({
           <button
             type="button"
             className="toggle-chip"
-            aria-pressed={filterMode === 'all'}
-            onClick={() => setFilterMode('all')}
+            aria-pressed={filterMode === 'deployed'}
+            onClick={() => setFilterMode('deployed')}
           >
-            All ({battleFighters.length})
+            {lang === 'es' ? 'Desplegados' : 'Deployed'} ({deployedFighters.length})
           </button>
           <button
             type="button"
@@ -1119,42 +1137,56 @@ export const BattleView: React.FC<BattleViewProps> = ({
           >
             {lang === 'es' ? 'En pie' : 'Standing'}
           </button>
+          <button
+            type="button"
+            className="toggle-chip"
+            aria-pressed={filterMode === 'all'}
+            onClick={() => setFilterMode('all')}
+          >
+            {lang === 'es' ? 'Todos' : 'All'} ({battleFighters.length})
+          </button>
         </div>
 
         <div className="row-wrap">
-          <select
-            aria-label={lang === 'es' ? 'Filtrar por grupo de batalla' : 'Filter by Battle Group'}
-            style={{ minHeight: '38px', padding: '0.25rem 0.5rem', width: 'auto' }}
-            value={groupFilter}
-            onChange={(e) => {
-              const v = e.target.value;
-              setGroupFilter(v === 'all' || v === 'reserve' ? v : Number(v));
-            }}
-          >
-            <option value="all">{lang === 'es' ? 'Todos los grupos' : 'All Groups'}</option>
-            {Array.from({ length: activeGroupCount }, (_, i) => i + 1).map((g) => (
-              <option key={g} value={g}>
-                {lang === 'es' ? `Grupo ${g}` : `Group ${g}`}
-              </option>
-            ))}
-            <option value="reserve">
-              {lang === 'es' ? `En Reserva (${reserveFighters.length})` : `In Reserve (${reserveFighters.length})`}
-            </option>
-          </select>
           <button type="button" className="btn btn-sm" onClick={() => setShowSummonModal(true)}>
             <Plus size={14} aria-hidden="true" /> {lang === 'es' ? 'Invocar / Rata Bomba' : 'Summon / Bomb Rat'}
           </button>
         </div>
       </div>
 
-      {reserveFighters.length > 0 && (
+      {reserveFighters.length > 0 && battle.roundStep !== 'start_of_round' && !showReservesOutsideStart && (
+        <div className="card-elevated row-between small" style={{ padding: '0.45rem 0.75rem' }}>
+          <span>
+            <strong>
+              {lang === 'es'
+                ? `En reserva: ${reserveFighters.length}`
+                : `In Reserve: ${reserveFighters.length}`}
+            </strong>{' '}
+            ({reserveGroupNumbers.map((g) => `G${g}`).join(', ')}) ·{' '}
+            <span className="muted">
+              {lang === 'es'
+                ? `Refuerzos: ${activeScenario.reinforcementsRound} (en 2. Inicio)`
+                : `Reinforcements: ${activeScenario.reinforcementsRound} (in 2. Start)`}
+            </span>
+          </span>
+          <button
+            type="button"
+            className="btn btn-sm"
+            onClick={() => setShowReservesOutsideStart(true)}
+          >
+            {lang === 'es' ? 'Ver reservas' : 'Show Reserves'}
+          </button>
+        </div>
+      )}
+
+      {reserveFighters.length > 0 && (battle.roundStep === 'start_of_round' || showReservesOutsideStart) && (
         <section className="card-elevated card-warning stack">
           <div className="row-between">
             <div className="small">
               <strong>
                 {lang === 'es'
-                  ? `Reservas (${reserveFighters.length} guerrero${reserveFighters.length === 1 ? '' : 's'})`
-                  : `Reserves (${reserveFighters.length} fighter(s))`}
+                  ? `Reservas por Grupo (${reserveFighters.length} guerrero${reserveFighters.length === 1 ? '' : 's'})`
+                  : `Reserves by Group (${reserveFighters.length} fighter(s))`}
               </strong>{' '}
               · {lang === 'es' ? 'Refuerzos:' : 'Reinforcements:'} {activeScenario.reinforcementsRound}
               {battle.roundStep === 'start_of_round' && (
@@ -1163,6 +1195,15 @@ export const BattleView: React.FC<BattleViewProps> = ({
                 </span>
               )}
             </div>
+            {battle.roundStep !== 'start_of_round' && (
+              <button
+                type="button"
+                className="btn btn-sm"
+                onClick={() => setShowReservesOutsideStart(false)}
+              >
+                {lang === 'es' ? 'Ocultar' : 'Hide'}
+              </button>
+            )}
           </div>
 
           {reserveGroupNumbers.map((g) => {
@@ -1248,11 +1289,15 @@ export const BattleView: React.FC<BattleViewProps> = ({
                 <div className="stack" style={{ gap: '0.3rem' }}>
                   {grpFighters.map((rf) => {
                     const st = battle.fighterStates[rf.instanceId];
-                    const name = rf.customName || getTemplate(rf.templateId)?.name || 'Fighter';
+                    const tplName = loc(getTemplate(rf.templateId)?.name || 'Fighter');
+                    const name = rf.customName || tplName;
                     return (
                       <div key={rf.instanceId} className="row-between small">
                         <div className="row-wrap">
-                          <span>{name}</span>
+                          <span>
+                            <strong>{name}</strong>{' '}
+                            <span className="muted">({tplName})</span>
+                          </span>
                           {st?.delayed && (
                             <span className="badge badge-danger">
                               {lang === 'es' ? 'RETRASADO → Llegada auto.' : 'DELAYED → Auto-Arrival'}
