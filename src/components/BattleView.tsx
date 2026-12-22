@@ -134,6 +134,7 @@ export const BattleView: React.FC<BattleViewProps> = ({
     () => initialFilters?.filterMode ?? 'deployed'
   );
   const [showReservesOutsideStart, setShowReservesOutsideStart] = useState(false);
+  const [rolledStartingGroup, setRolledStartingGroup] = useState<number | null>(null);
 
   useEffect(() => {
     if (warband.activeBattle) return;
@@ -618,13 +619,44 @@ export const BattleView: React.FC<BattleViewProps> = ({
             })()}
 
             <div className="stack" style={{ marginTop: '0.5rem', gap: '0.35rem' }}>
-              <div className="small">
-                <strong>
-                  {lang === 'es'
-                    ? 'Despliegue inicial (elige qué grupos empiezan en mesa y cuáles en reserva):'
-                    : 'Initial Deployment (choose which groups start on the field vs in reserve):'}
-                </strong>
+              <div className="row-between">
+                <div className="small">
+                  <strong>
+                    {lang === 'es'
+                      ? 'Despliegue inicial (elige o sortea qué grupo despliega en mesa):'
+                      : 'Initial Deployment (pick or randomly roll which group deploys):'}
+                  </strong>
+                  <div className="muted">
+                    {lang === 'es'
+                      ? 'Regla: divide la banda en grupos iguales y sortea aleatoriamente qué grupo despliega; los demás empiezan en reserva.'
+                      : 'Rule: divide into equal groups, then randomly pick 1 group to deploy; the others start in reserve.'}
+                  </div>
+                </div>
+                {setupGroupCount > 1 && (
+                  <button
+                    type="button"
+                    className="btn btn-sm btn-gold"
+                    onClick={() => {
+                      const picked = Math.floor(Math.random() * setupGroupCount) + 1;
+                      const nextReserve = Array.from({ length: setupGroupCount }, (_, i) => i + 1).filter(
+                        (g) => g !== picked
+                      );
+                      setReserveGroups(nextReserve);
+                      setRolledStartingGroup(picked);
+                    }}
+                  >
+                    <Dices size={14} aria-hidden="true" />{' '}
+                    {lang === 'es' ? 'Sortear grupo inicial' : 'Randomly Pick Group'}
+                  </button>
+                )}
               </div>
+              {rolledStartingGroup !== null && (
+                <div className="badge badge-gold" style={{ alignSelf: 'flex-start' }}>
+                  {lang === 'es'
+                    ? `Sorteo: Grupo ${rolledStartingGroup} despliega en mesa (el resto en reserva)`
+                    : `Rolled: Group ${rolledStartingGroup} deploys on field (others in reserve)`}
+                </div>
+              )}
               <div className="row-wrap">
                 {Array.from({ length: setupGroupCount }, (_, i) => i + 1).map((g) => {
                   const count = setupEligibleFighters.filter(
@@ -637,11 +669,12 @@ export const BattleView: React.FC<BattleViewProps> = ({
                       type="button"
                       className={`toggle-chip ${isRes ? 'badge-warning' : 'badge-plague'}`}
                       aria-pressed={!isRes}
-                      onClick={() =>
+                      onClick={() => {
+                        setRolledStartingGroup(null);
                         setReserveGroups((prev) =>
                           isRes ? prev.filter((x) => x !== g) : [...prev, g]
-                        )
-                      }
+                        );
+                      }}
                     >
                       {lang === 'es' ? `Grupo ${g}` : `Group ${g}`} ({count}):{' '}
                       {isRes
