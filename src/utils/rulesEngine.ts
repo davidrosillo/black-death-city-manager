@@ -231,6 +231,11 @@ export function getEffectiveStats(fighter: OwnedFighter): FighterStats {
     }
   }
 
+  // Skill permanent stat overrides (e.g. Impervious to Steel: Armour 4+)
+  if (fighter.skillIds.includes('nw_impervious_to_steel')) {
+    armour = armour === null ? 4 : Math.min(armour, 4);
+  }
+
   // Item modifiers (Shield, Shield of Thorns, Iron Ward, Deepwood Boots)
   for (const itemId of fighter.itemIds) {
     const item = ITEMS[itemId];

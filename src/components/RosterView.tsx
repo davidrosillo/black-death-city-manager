@@ -640,6 +640,29 @@ export const RosterView: React.FC<RosterViewProps> = ({
                       <div className="stat-cell">
                         <span className="stat-label">{t('statIn')}</span>
                         <span className="stat-val">{stats.initiative}</span>
+                        {melees.some((w) => w.traits.includes('Brace')) && (
+                          <button
+                            type="button"
+                            className="rule-chip-btn"
+                            style={{ padding: '0.05rem 0.3rem', fontSize: '0.68rem', marginTop: '0.1rem' }}
+                            title={loc('Brace')}
+                            onClick={() =>
+                              onInspectRule({
+                                title: loc('Brace'),
+                                subtitle:
+                                  lang === 'es'
+                                    ? 'Iniciativa automática contra Carga'
+                                    : 'Automatic Initiative vs Charge',
+                                body:
+                                  lang === 'es'
+                                    ? 'Si este luchador usa un arma con Brace mientras defiende, tiene automáticamente la iniciativa si el atacante realizó un movimiento de Carga en esta activación.'
+                                    : 'If a fighter uses this weapon while defending, they automatically have the initiative if the attacking fighter charged this activation.',
+                              })
+                            }
+                          >
+                            {lang === 'es' ? 'Carga*' : 'Charge*'}
+                          </button>
+                        )}
                       </div>
                       <div className="stat-cell">
                         <span className="stat-label">{t('statWp')}</span>
