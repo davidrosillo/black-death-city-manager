@@ -52,7 +52,7 @@ const en = {
   warbandRating: 'Warband Rating',
   fightersCount: 'Fighters',
   battlesCount: 'Battles',
-  stashBtn: 'Stash ({items} items · {leeches} Leeches)',
+  stashBtn: 'Stash ({items} items · {leeches} Jars)',
   warbandValid: 'Valid warband (Black Death City v1.21)',
   warbandErrors: 'Warband requirements not met:',
   warbandWarnings: 'Warband warnings:',
@@ -99,7 +99,7 @@ const en = {
   statBw: 'Bw',
   statAr: 'Ar',
   statIn: 'In',
-  statWp: 'Wp',
+  statWp: 'Wl',
   statLf: 'Lf',
 
   // Fighter Editor Modal
@@ -340,7 +340,7 @@ const es: Record<TranslationKey, string> = {
   warbandRating: 'Valoración de Banda',
   fightersCount: 'Combatientes',
   battlesCount: 'Batallas',
-  stashBtn: 'Alijo ({items} obj. · {leeches} Sanguijuelas)',
+  stashBtn: 'Alijo ({items} obj. · {leeches} Frascos)',
   warbandValid: 'Banda válida (Black Death City v1.21)',
   warbandErrors: 'Requisitos de banda no cumplidos:',
   warbandWarnings: 'Avisos de banda:',

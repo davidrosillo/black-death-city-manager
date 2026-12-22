@@ -479,7 +479,21 @@ export const RosterView: React.FC<RosterViewProps> = ({
           if (group.length === 0) return null;
           return (
             <div key={role} className="stack">
-              <span className="field-label">{role}s</span>
+              <span className="field-label">
+                {lang === 'es'
+                  ? role === 'Leader'
+                    ? 'Líderes'
+                    : role === 'Champion'
+                    ? 'Campeones'
+                    : role === 'Henchman'
+                    ? 'Secuaces'
+                    : role === 'Brute'
+                    ? 'Brutos'
+                    : 'Bestias'
+                  : role === 'Henchman'
+                  ? 'Henchmen'
+                  : `${role}s`}
+              </span>
               {group.map((fighter) => {
                 const tpl = getTemplate(fighter.templateId);
                 if (!tpl) return null;
@@ -986,7 +1000,7 @@ export const RosterView: React.FC<RosterViewProps> = ({
             </div>
             <div className="field-group">
               <label className="field-label" htmlFor="stash-leeches">
-                Jars of Canal Leeches
+                {lang === 'es' ? 'Frascos de Sanguijuelas del Canal' : 'Jars of Canal Leeches'}
               </label>
               <input
                 id="stash-leeches"

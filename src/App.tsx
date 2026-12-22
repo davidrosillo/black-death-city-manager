@@ -123,7 +123,11 @@ export const App: React.FC = () => {
   const skipNextPushRef = useRef(false);
   const syncTimerRef = useRef<number | null>(null);
 
-  const runCloudSync = useCallback(async (pushOnly = false) => {
+  const runCloudSync = useCallback(async (pushOnly = false, forceCheck = false) => {
+    if (!forceCheck && !isGoogleAutoSyncEnabled() && !getGoogleToken()) {
+      setSyncStatus('disconnected');
+      return;
+    }
     if (typeof navigator !== 'undefined' && !navigator.onLine) {
       setSyncStatus('offline');
       return;
@@ -291,11 +295,11 @@ export const App: React.FC = () => {
           {activeWarband && (
             <div className="top-brand-sub">
               <span>{activeWarband.name}</span>
-              <span>·</span>
-              <strong style={{ color: 'var(--gold)' }}>{activeWarband.silver}s</strong>
-              <span>·</span>
-              <span>WR {activeRating}</span>
-              {activeWarband.activeBattle && (
+              <span style={{ whiteSpace: 'nowrap' }}>
+                · <strong style={{ color: 'var(--gold)' }}>{activeWarband.silver}s</strong>
+              </span>
+              <span style={{ whiteSpace: 'nowrap' }}>· WR {activeRating}</span>
+              {activeWarband.activeBattle && !activeWarband.activeAftermath && (
                 <span className="badge badge-danger">
                   {t('inBattleBadge', { round: activeWarband.activeBattle.round })}
                 </span>
@@ -517,7 +521,7 @@ export const App: React.FC = () => {
         deletedWarbands={appState.deletedWarbands}
         syncStatus={syncStatus}
         lastSyncAt={lastSyncAt}
-        onTriggerSync={() => runCloudSync(false)}
+        onTriggerSync={() => runCloudSync(false, true)}
         onSyncStatusChange={(st) => setSyncStatus(st)}
         onImportWarbands={(wbs, deleted) =>
           setAppState((prev) => ({
@@ -596,7 +600,9 @@ export const App: React.FC = () => {
 
           <div className="card-elevated">
             <div className="row-between">
-              <strong>Install App (Offline Mode)</strong>
+              <strong>
+                {lang === 'es' ? 'Instalar App (Modo Offline)' : 'Install App (Offline Mode)'}
+              </strong>
               {isInstalled && <span className="badge badge-plague">Installed ✓</span>}
             </div>
             <p className="small muted">
@@ -615,7 +621,8 @@ export const App: React.FC = () => {
                   }
                 }}
               >
-                <Download size={16} aria-hidden="true" /> Install App on Device
+                <Download size={16} aria-hidden="true" />{' '}
+                {lang === 'es' ? 'Instalar App en este dispositivo' : 'Install App on Device'}
               </button>
             ) : !isInstalled ? (
               <span className="small muted">

@@ -1241,7 +1241,7 @@ export const CampaignView: React.FC<CampaignViewProps> = ({
           <section className="card">
             <div className="row-wrap">
               <ScrollText size={18} aria-hidden="true" />
-              <h2>Battle Log ({warband.campaignLog.length})</h2>
+              <h2>{t('battleLogTitle')} ({warband.campaignLog.length})</h2>
             </div>
             {warband.campaignLog.length === 0 ? (
               <p className="muted">No battles recorded in this campaign yet.</p>

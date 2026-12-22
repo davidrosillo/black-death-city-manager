@@ -353,24 +353,47 @@ export const ReferenceView: React.FC = () => {
 
           <div className="card">
             <h3>{lang === 'es' ? 'Tabla de Heridas (d66)' : 'Injury Table (d66)'}</h3>
-            {INJURY_TABLE.map((inj) => (
+            {INJURY_TABLE.filter(
+              (inj) =>
+                !q ||
+                inj.roll.includes(q) ||
+                inj.name.toLowerCase().includes(q) ||
+                loc(inj.name).toLowerCase().includes(q) ||
+                inj.description.toLowerCase().includes(q) ||
+                loc(inj.description).toLowerCase().includes(q)
+            ).map((inj) => (
               <div key={inj.id} className="small">
-                <strong>{inj.roll} — {loc(inj.name)}:</strong> {inj.description}
+                <strong>{inj.roll} — {loc(inj.name)}:</strong> {loc(inj.description)}
               </div>
             ))}
           </div>
 
           <div className="card">
             <h3>{lang === 'es' ? 'Avances (d6) y Exploración (d66)' : 'Advancements (d6) & Exploration (d66)'}</h3>
-            {ADVANCEMENT_TABLE.map((a) => (
+            {ADVANCEMENT_TABLE.filter(
+              (a) =>
+                !q ||
+                a.name.toLowerCase().includes(q) ||
+                loc(a.name).toLowerCase().includes(q) ||
+                a.description.toLowerCase().includes(q) ||
+                loc(a.description).toLowerCase().includes(q)
+            ).map((a) => (
               <div key={a.roll} className="small">
-                <strong>d6={a.roll} {loc(a.name)}:</strong> {a.description}
+                <strong>d6={a.roll} {loc(a.name)}:</strong> {loc(a.description)}
               </div>
             ))}
             <hr style={{ borderColor: 'var(--border-subtle)', width: '100%' }} />
-            {EXPLORATION_EVENTS.map((e) => (
+            {EXPLORATION_EVENTS.filter(
+              (e) =>
+                !q ||
+                e.roll.includes(q) ||
+                e.name.toLowerCase().includes(q) ||
+                loc(e.name).toLowerCase().includes(q) ||
+                e.description.toLowerCase().includes(q) ||
+                loc(e.description).toLowerCase().includes(q)
+            ).map((e) => (
               <div key={e.roll} className="small">
-                <strong>{e.roll} — {loc(e.name)}:</strong> {e.description}
+                <strong>{e.roll} — {loc(e.name)}:</strong> {loc(e.description)}
               </div>
             ))}
           </div>
@@ -379,22 +402,36 @@ export const ReferenceView: React.FC = () => {
             <h3>{lang === 'es' ? 'Curiosidades (d66) y Reliquias (d66)' : 'Curiosities (d66) & Relics (d66)'}</h3>
             <div className="small">
               <strong>{lang === 'es' ? 'Curiosidades:' : 'Curiosities:'}</strong>{' '}
-              {CURIOSITIES_TABLE.map((c) => `${c.roll} ${loc(c.name)} (${c.value})`).join(' · ')}
+              {CURIOSITIES_TABLE.filter(
+                (c) => !q || c.name.toLowerCase().includes(q) || loc(c.name).toLowerCase().includes(q)
+              )
+                .map((c) => `${c.roll} ${loc(c.name)} (${c.value})`)
+                .join(' · ')}
             </div>
             <div className="small" style={{ marginTop: '0.4rem' }}>
               <strong>{lang === 'es' ? 'Reliquias:' : 'Relics:'}</strong>{' '}
-              {RELICS_TABLE.map((r) => `${r.roll} ${loc(r.name)} (${r.cost}${lang === 'es' ? 'p' : 's'})`).join(' · ')}
+              {RELICS_TABLE.filter(
+                (r) => !q || r.name.toLowerCase().includes(q) || loc(r.name).toLowerCase().includes(q)
+              )
+                .map((r) => `${r.roll} ${loc(r.name)} (${r.cost}${lang === 'es' ? 'p' : 's'})`)
+                .join(' · ')}
             </div>
           </div>
 
           <div className="card">
-            <h3>{lang === 'es' ? 'Escenarios (d6)' : 'Scenarios (d6)'}</h3>
-            {SCENARIOS.map((sc) => (
+            <h3>{lang === 'es' ? 'Escenarios (2d6)' : 'Scenarios (2d6)'}</h3>
+            {SCENARIOS.filter(
+              (sc) =>
+                !q ||
+                sc.name.toLowerCase().includes(q) ||
+                loc(sc.name).toLowerCase().includes(q) ||
+                sc.victoryTitle.toLowerCase().includes(q)
+            ).map((sc) => (
               <div key={sc.id} className="small">
                 <strong>
                   {sc.rollHint} — {loc(sc.name)}:
                 </strong>{' '}
-                {sc.victoryTitle}
+                {loc(sc.victoryTitle)}
               </div>
             ))}
           </div>

@@ -4,6 +4,7 @@ import type { FactionId, OwnedFighter, Warband } from '../types/game';
 import {
   createNewWarband,
   createStarterFighter,
+  generateFighterName,
   generateWarbandName,
   getAvailableWargearForFighter,
   getEffectiveFighterKeywords,
@@ -195,6 +196,10 @@ export function generateAutomaticWarband(
   const tryRecruit = (tplId: string): boolean => {
     if (!canRecruit(tplId)) return false;
     const starter = assignStartingSkillsAndSpells(createStarterFighter(tplId, wb), wb);
+    const usedNames = new Set(wb.fighters.map((f) => f.customName));
+    for (let attempt = 0; attempt < 10 && usedNames.has(starter.customName); attempt++) {
+      starter.customName = generateFighterName(factionId, tplId);
+    }
     const cost = getFighterTotalCost(starter, wb);
     if (wb.silver < cost) return false;
     wb.fighters.push(starter);

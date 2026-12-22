@@ -466,10 +466,11 @@ export const BattleView: React.FC<BattleViewProps> = ({
           <div className="field-group">
             <div className="row-between">
               <label className="field-label" htmlFor="scen-select">
-                Scenario
+                {lang === 'es' ? 'Escenario' : 'Scenario'}
               </label>
               <button type="button" className="btn btn-sm" onClick={rollRandomScenario}>
-                <Dices size={14} aria-hidden="true" /> Roll Scenario (d6)
+                <Dices size={14} aria-hidden="true" />{' '}
+                {lang === 'es' ? 'Tirar Escenario (2d6)' : 'Roll Scenario (2d6)'}
               </button>
             </div>
             <select
@@ -482,7 +483,7 @@ export const BattleView: React.FC<BattleViewProps> = ({
             >
               {SCENARIOS.map((sc) => (
                 <option key={sc.id} value={sc.id}>
-                  {sc.number}. {sc.name} ({sc.rollHint})
+                  {sc.number}. {loc(sc.name)} ({sc.rollHint})
                 </option>
               ))}
             </select>
@@ -491,10 +492,11 @@ export const BattleView: React.FC<BattleViewProps> = ({
           <div className="field-group">
             <div className="row-between">
               <label className="field-label" htmlFor="twist-select">
-                Twist ({setupScenario.twistDie})
+                {lang === 'es' ? 'Giro' : 'Twist'} ({setupScenario.twistDie})
               </label>
               <button type="button" className="btn btn-sm" onClick={rollRandomTwist}>
-                <Dices size={14} aria-hidden="true" /> Roll Twist ({setupScenario.twistDie})
+                <Dices size={14} aria-hidden="true" />{' '}
+                {lang === 'es' ? 'Tirar Giro' : 'Roll Twist'} ({setupScenario.twistDie})
               </button>
             </div>
             <select
@@ -911,56 +913,64 @@ export const BattleView: React.FC<BattleViewProps> = ({
           </div>
 
           <div className="kpi-box">
-            <div className="kpi-label">Victory Marks (Us / {battle.opponentName})</div>
-            <div className="row-between" style={{ marginTop: '0.25rem' }}>
-              <div className="life-stepper">
-                <button
-                  type="button"
-                  className="btn-icon"
-                  aria-label="Decrease our victory marks"
-                  onClick={() =>
-                    patchBattle((b) => ({ ...b, myVictoryMarks: Math.max(0, b.myVictoryMarks - 1) }))
-                  }
-                >
-                  <Minus size={14} aria-hidden="true" />
-                </button>
-                <span className="life-val">{battle.myVictoryMarks}</span>
-                <button
-                  type="button"
-                  className="btn-icon"
-                  aria-label="Increase our victory marks"
-                  onClick={() =>
-                    patchBattle((b) => ({ ...b, myVictoryMarks: b.myVictoryMarks + 1 }))
-                  }
-                >
-                  <Plus size={14} aria-hidden="true" />
-                </button>
+            <div className="kpi-label">
+              {lang === 'es' ? 'Marcas de Victoria' : 'Victory Marks'}
+            </div>
+            <div className="row-between" style={{ marginTop: '0.25rem', gap: '0.75rem' }}>
+              <div className="stack" style={{ gap: '0.15rem', alignItems: 'center' }}>
+                <span className="small muted">{lang === 'es' ? 'Nosotros' : 'Us'}</span>
+                <div className="life-stepper">
+                  <button
+                    type="button"
+                    className="btn-icon"
+                    aria-label="Decrease our victory marks"
+                    onClick={() =>
+                      patchBattle((b) => ({ ...b, myVictoryMarks: Math.max(0, b.myVictoryMarks - 1) }))
+                    }
+                  >
+                    <Minus size={14} aria-hidden="true" />
+                  </button>
+                  <span className="life-val">{battle.myVictoryMarks}</span>
+                  <button
+                    type="button"
+                    className="btn-icon"
+                    aria-label="Increase our victory marks"
+                    onClick={() =>
+                      patchBattle((b) => ({ ...b, myVictoryMarks: b.myVictoryMarks + 1 }))
+                    }
+                  >
+                    <Plus size={14} aria-hidden="true" />
+                  </button>
+                </div>
               </div>
-              <div className="life-stepper">
-                <button
-                  type="button"
-                  className="btn-icon"
-                  aria-label="Decrease opponent victory marks"
-                  onClick={() =>
-                    patchBattle((b) => ({
-                      ...b,
-                      opponentVictoryMarks: Math.max(0, b.opponentVictoryMarks - 1),
-                    }))
-                  }
-                >
-                  <Minus size={14} aria-hidden="true" />
-                </button>
-                <span className="life-val">{battle.opponentVictoryMarks}</span>
-                <button
-                  type="button"
-                  className="btn-icon"
-                  aria-label="Increase opponent victory marks"
-                  onClick={() =>
-                    patchBattle((b) => ({ ...b, opponentVictoryMarks: b.opponentVictoryMarks + 1 }))
-                  }
-                >
-                  <Plus size={14} aria-hidden="true" />
-                </button>
+              <div className="stack" style={{ gap: '0.15rem', alignItems: 'center' }}>
+                <span className="small muted">{battle.opponentName}</span>
+                <div className="life-stepper">
+                  <button
+                    type="button"
+                    className="btn-icon"
+                    aria-label="Decrease opponent victory marks"
+                    onClick={() =>
+                      patchBattle((b) => ({
+                        ...b,
+                        opponentVictoryMarks: Math.max(0, b.opponentVictoryMarks - 1),
+                      }))
+                    }
+                  >
+                    <Minus size={14} aria-hidden="true" />
+                  </button>
+                  <span className="life-val">{battle.opponentVictoryMarks}</span>
+                  <button
+                    type="button"
+                    className="btn-icon"
+                    aria-label="Increase opponent victory marks"
+                    onClick={() =>
+                      patchBattle((b) => ({ ...b, opponentVictoryMarks: b.opponentVictoryMarks + 1 }))
+                    }
+                  >
+                    <Plus size={14} aria-hidden="true" />
+                  </button>
+                </div>
               </div>
             </div>
           </div>
