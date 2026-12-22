@@ -602,6 +602,36 @@ export const RosterView: React.FC<RosterViewProps> = ({
                       <div className="stat-cell">
                         <span className="stat-label">{t('statBl')}</span>
                         <span className="stat-val">{stats.blade ? `${stats.blade}+` : '-'}</span>
+                        {(() => {
+                          const unwieldy = !fighter.skillIds.includes('vet_great_weapon_master')
+                            ? melees.filter((w) => w.traits.includes('Unwieldy'))
+                            : [];
+                          if (unwieldy.length === 0 || stats.blade === null) return null;
+                          const effNeed = stats.blade + 1;
+                          return (
+                            <button
+                              type="button"
+                              className="rule-chip-btn"
+                              style={{ padding: '0.05rem 0.3rem', fontSize: '0.68rem', marginTop: '0.1rem' }}
+                              title={loc('Unwieldy')}
+                              onClick={() =>
+                                onInspectRule({
+                                  title: loc('Unwieldy'),
+                                  subtitle:
+                                    lang === 'es'
+                                      ? `${unwieldy.map((w) => loc(w.name)).join(', ')} (${stats.blade}+ → ${effNeed}+)`
+                                      : `${unwieldy.map((w) => w.name).join(', ')} (${stats.blade}+ → ${effNeed}+)`,
+                                  body:
+                                    lang === 'es'
+                                      ? `Resta 1 a las tiradas de ataque realizadas con ${unwieldy.map((w) => loc(w.name)).join(', ')} (necesitas ${effNeed}+ en el dado en lugar de ${stats.blade}+). Se ignora con la habilidad Great Weapon Master.`
+                                      : `Subtract 1 from attack rolls made with ${unwieldy.map((w) => w.name).join(', ')} (requiring ${effNeed}+ on the die instead of ${stats.blade}+). Ignored by Great Weapon Master.`,
+                                })
+                              }
+                            >
+                              {effNeed <= 6 ? `${effNeed}+*` : '-1*'}
+                            </button>
+                          );
+                        })()}
                       </div>
                       <div className="stat-cell">
                         <span className="stat-label">{t('statBw')}</span>
