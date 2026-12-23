@@ -111,6 +111,8 @@ export const CloudSyncModal: React.FC<CloudSyncModalProps> = ({
   const [shareCopied, setShareCopied] = useState(false);
   const [shareLinkValue, setShareLinkValue] = useState('');
   const [shareLinkCopied, setShareLinkCopied] = useState(false);
+  const [mdCopied, setMdCopied] = useState(false);
+  const [pasteText, setPasteText] = useState('');
 
   const googleConfigured = Boolean(getGoogleClientId());
 
@@ -125,6 +127,8 @@ export const CloudSyncModal: React.FC<CloudSyncModalProps> = ({
       setShareCopied(false);
       setShareLinkCopied(false);
       setShareLinkValue('');
+      setMdCopied(false);
+      setPasteText('');
     }
   }, [mode]);
 
@@ -173,6 +177,23 @@ export const CloudSyncModal: React.FC<CloudSyncModalProps> = ({
     setStatusMsg(es ? 'Archivo Markdown (.md) descargado.' : 'Markdown (.md) file downloaded.');
   };
 
+  const handleCopyMarkdown = async () => {
+    if (!activeWarband) return;
+    try {
+      await navigator.clipboard.writeText(exportWarbandAsMarkdown(activeWarband, lang));
+      setMdCopied(true);
+      setErrorMsg(null);
+      setStatusMsg(
+        es ? 'Banda copiada en Markdown al portapapeles.' : 'Warband copied as Markdown to clipboard.'
+      );
+      setTimeout(() => setMdCopied(false), 2000);
+    } catch {
+      setErrorMsg(
+        es ? 'No se pudo copiar al portapapeles.' : 'Could not copy to clipboard.'
+      );
+    }
+  };
+
   const handleExportCsv = () => {
     if (!activeWarband) return;
     downloadBlobFile(
@@ -213,45 +234,59 @@ export const CloudSyncModal: React.FC<CloudSyncModalProps> = ({
     }
   };
 
+  const importFromText = (rawText: string, filename?: string): boolean => {
+    try {
+      const parsed = importWarbandsFromAnyText(rawText, filename);
+      if (parsed.warbands.length > 0) {
+        const importedIds = new Set(parsed.warbands.map((w) => w.id));
+        const merged = [
+          ...parsed.warbands,
+          ...warbands.filter((w) => !importedIds.has(w.id) && !parsed.deleted?.[w.id]),
+        ];
+        onImportWarbands(merged, parsed.deleted);
+        setErrorMsg(null);
+        setStatusMsg(
+          es
+            ? `Importadas ${parsed.warbands.length} banda(s) (${parsed.sourceLabel}).`
+            : `Imported ${parsed.warbands.length} warband(s) (${parsed.sourceLabel}).`
+        );
+        return true;
+      }
+      setErrorMsg(
+        es
+          ? 'No se encontraron bandas válidas en el texto o archivo.'
+          : 'No valid warbands found in this text or file.'
+      );
+      return false;
+    } catch (err) {
+      setErrorMsg(
+        err instanceof Error
+          ? err.message
+          : es
+          ? 'No se pudo interpretar el contenido.'
+          : 'Could not parse content.'
+      );
+      return false;
+    }
+  };
+
   const handleLocalImport = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
     const reader = new FileReader();
     reader.onload = () => {
-      try {
-        const parsed = importWarbandsFromAnyText(String(reader.result ?? ''), file.name);
-        if (parsed.warbands.length > 0) {
-          const importedIds = new Set(parsed.warbands.map((w) => w.id));
-          const merged = [
-            ...parsed.warbands,
-            ...warbands.filter((w) => !importedIds.has(w.id) && !parsed.deleted?.[w.id]),
-          ];
-          onImportWarbands(merged, parsed.deleted);
-          setErrorMsg(null);
-          setStatusMsg(
-            es
-              ? `Importadas ${parsed.warbands.length} banda(s) (${parsed.sourceLabel}).`
-              : `Imported ${parsed.warbands.length} warband(s) (${parsed.sourceLabel}).`
-          );
-        } else {
-          setErrorMsg(
-            es
-              ? 'El archivo no contiene bandas válidas.'
-              : 'No valid warbands found in this file.'
-          );
-        }
-      } catch (err) {
-        setErrorMsg(
-          err instanceof Error
-            ? err.message
-            : es
-            ? 'No se pudo leer el archivo.'
-            : 'Could not parse file.'
-        );
-      }
+      importFromText(String(reader.result ?? ''), file.name);
     };
     reader.readAsText(file);
     e.target.value = '';
+  };
+
+  const handlePasteImport = () => {
+    const trimmed = pasteText.trim();
+    if (!trimmed) return;
+    if (importFromText(trimmed)) {
+      setPasteText('');
+    }
   };
 
   const handleGoogleConnectAndSync = () =>
@@ -521,6 +556,19 @@ export const CloudSyncModal: React.FC<CloudSyncModalProps> = ({
                   <button type="button" className="btn" onClick={handleExportMarkdown}>
                     <FileText size={15} aria-hidden="true" /> Markdown (.md)
                   </button>
+                  <button type="button" className="btn" onClick={handleCopyMarkdown}>
+                    {mdCopied ? (
+                      <>
+                        <Check size={15} aria-hidden="true" />{' '}
+                        {es ? '¡MD copiado!' : 'MD copied!'}
+                      </>
+                    ) : (
+                      <>
+                        <Copy size={15} aria-hidden="true" />{' '}
+                        {es ? 'Copiar Markdown' : 'Copy Markdown'}
+                      </>
+                    )}
+                  </button>
                   <button type="button" className="btn" onClick={handleExportCsv}>
                     <FileSpreadsheet size={15} aria-hidden="true" /> CSV
                   </button>
@@ -662,6 +710,36 @@ export const CloudSyncModal: React.FC<CloudSyncModalProps> = ({
                   style={{ display: 'none' }}
                 />
               </label>
+            </div>
+            <div className="stack" style={{ marginTop: '0.75rem' }}>
+              <label className="small muted" htmlFor="paste-import-textarea">
+                {es
+                  ? 'O pega aquí el texto de la banda (Markdown, JSON/BDCkeep o CSV):'
+                  : 'Or paste warband text here (Markdown, JSON/BDCkeep, or CSV):'}
+              </label>
+              <textarea
+                id="paste-import-textarea"
+                rows={6}
+                value={pasteText}
+                onChange={(e) => setPasteText(e.target.value)}
+                placeholder={
+                  es
+                    ? '# Nombre de la banda\n...'
+                    : '# Warband Name\n...'
+                }
+                style={{ fontFamily: 'monospace', fontSize: '0.78rem', lineHeight: 1.35 }}
+              />
+              <div className="row-wrap">
+                <button
+                  type="button"
+                  className="btn btn-primary"
+                  disabled={!pasteText.trim()}
+                  onClick={handlePasteImport}
+                >
+                  <Upload size={15} aria-hidden="true" />{' '}
+                  {es ? 'Importar texto pegado' : 'Import Pasted Text'}
+                </button>
+              </div>
             </div>
           </section>
         )}
