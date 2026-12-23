@@ -1,5 +1,21 @@
 import React, { useEffect, useState } from 'react';
-import { AlertTriangle, Cloud, Download, HardDrive, LogOut, RefreshCw, Upload } from 'lucide-react';
+import {
+  AlertTriangle,
+  Check,
+  Cloud,
+  Copy,
+  Download,
+  FileCode,
+  FileSpreadsheet,
+  FileText,
+  HardDrive,
+  Link2,
+  LogOut,
+  RefreshCw,
+  Share2,
+  Trash2,
+  Upload,
+} from 'lucide-react';
 import { ModalDialog } from './ModalDialog';
 import type { Warband } from '../types/game';
 import {
@@ -8,13 +24,21 @@ import {
   getGoogleClientId,
   getGoogleToken,
   isGoogleAutoSyncEnabled,
-  parseDriveBackupPayload,
   signOutGoogleDrive,
   type CloudSyncStatus,
 } from '../utils/cloudSync';
+import { generateWarbandRosterPdf } from '../utils/rosterPdfExport';
+import { formatWarbandRosterText } from '../utils/rosterTextExport';
+import { createShortWarbandLink } from '../utils/warbandShareLink';
+import {
+  exportWarbandAsBdcKeepJson,
+  exportWarbandAsCsv,
+  exportWarbandAsMarkdown,
+  importWarbandsFromAnyText,
+} from '../utils/warbandFormats';
 import { useI18n } from '../i18n';
 
-export type TransferMode = 'export' | 'import' | 'sync' | null;
+export type TransferMode = 'export' | 'import' | 'sync' | 'manage' | null;
 
 interface DriveConflict {
   kind: 'export' | 'import';
@@ -28,6 +52,9 @@ interface CloudSyncModalProps {
   mode: TransferMode;
   onClose: () => void;
   warbands: Warband[];
+  activeWarband?: Warband | null;
+  canDelete?: boolean;
+  onDeleteActiveWarband?: (id: string) => void;
   deletedWarbands?: Record<string, string>;
   syncStatus: CloudSyncStatus;
   lastSyncAt: string | null;
@@ -36,10 +63,32 @@ interface CloudSyncModalProps {
   onImportWarbands: (wbs: Warband[], deleted?: Record<string, string>) => void;
 }
 
+function downloadBlobFile(content: BlobPart, filename: string, mimeType: string) {
+  const blob = new Blob([content], { type: mimeType });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = filename;
+  a.click();
+  URL.revokeObjectURL(url);
+}
+
+function slugifyName(name: string): string {
+  return (
+    name
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, '-')
+      .replace(/^-|-$/g, '') || 'warband'
+  );
+}
+
 export const CloudSyncModal: React.FC<CloudSyncModalProps> = ({
   mode,
   onClose,
   warbands,
+  activeWarband,
+  canDelete = false,
+  onDeleteActiveWarband,
   deletedWarbands,
   syncStatus,
   lastSyncAt,
@@ -56,6 +105,12 @@ export const CloudSyncModal: React.FC<CloudSyncModalProps> = ({
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [conflict, setConflict] = useState<DriveConflict | null>(null);
+  const [confirmDelete, setConfirmDelete] = useState(false);
+  const [showSharePanel, setShowSharePanel] = useState(false);
+  const [shareTextValue, setShareTextValue] = useState('');
+  const [shareCopied, setShareCopied] = useState(false);
+  const [shareLinkValue, setShareLinkValue] = useState('');
+  const [shareLinkCopied, setShareLinkCopied] = useState(false);
 
   const googleConfigured = Boolean(getGoogleClientId());
 
@@ -65,6 +120,11 @@ export const CloudSyncModal: React.FC<CloudSyncModalProps> = ({
       setStatusMsg(null);
       setErrorMsg(null);
       setConflict(null);
+      setConfirmDelete(false);
+      setShowSharePanel(false);
+      setShareCopied(false);
+      setShareLinkCopied(false);
+      setShareLinkValue('');
     }
   }, [mode]);
 
@@ -83,14 +143,74 @@ export const CloudSyncModal: React.FC<CloudSyncModalProps> = ({
   };
 
   const handleLocalExport = () => {
-    const blob = new Blob([JSON.stringify(warbands, null, 2)], { type: 'application/json' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `black-death-city-warbands-${new Date().toISOString().slice(0, 10)}.json`;
-    a.click();
-    URL.revokeObjectURL(url);
-    setStatusMsg(es ? 'Archivo JSON descargado.' : 'Backup file downloaded.');
+    downloadBlobFile(
+      JSON.stringify(warbands, null, 2),
+      `black-death-city-warbands-${new Date().toISOString().slice(0, 10)}.json`,
+      'application/json'
+    );
+    setStatusMsg(es ? 'Copia de seguridad JSON descargada.' : 'JSON backup downloaded.');
+  };
+
+  const handleExportBdcKeep = () => {
+    if (!activeWarband) return;
+    downloadBlobFile(
+      exportWarbandAsBdcKeepJson(activeWarband),
+      `${slugifyName(activeWarband.name)}.bdckeep.json`,
+      'application/json'
+    );
+    setStatusMsg(
+      es ? 'Archivo JSON compatible con BDCkeep descargado.' : 'BDCkeep-compatible JSON downloaded.'
+    );
+  };
+
+  const handleExportMarkdown = () => {
+    if (!activeWarband) return;
+    downloadBlobFile(
+      exportWarbandAsMarkdown(activeWarband, lang),
+      `${slugifyName(activeWarband.name)}.md`,
+      'text/markdown;charset=utf-8'
+    );
+    setStatusMsg(es ? 'Archivo Markdown (.md) descargado.' : 'Markdown (.md) file downloaded.');
+  };
+
+  const handleExportCsv = () => {
+    if (!activeWarband) return;
+    downloadBlobFile(
+      exportWarbandAsCsv(activeWarband),
+      `${slugifyName(activeWarband.name)}.csv`,
+      'text/csv;charset=utf-8'
+    );
+    setStatusMsg(es ? 'Archivo CSV descargado.' : 'CSV file downloaded.');
+  };
+
+  const handleExportPdf = async () => {
+    if (!activeWarband) return;
+    const bytes = await generateWarbandRosterPdf(activeWarband, lang);
+    downloadBlobFile(
+      bytes.buffer as ArrayBuffer,
+      `${slugifyName(activeWarband.name)}-roster.pdf`,
+      'application/pdf'
+    );
+    setStatusMsg(es ? 'Hoja de banda PDF descargada.' : 'Warband PDF downloaded.');
+  };
+
+  const handleOpenSharePanel = async () => {
+    if (!activeWarband) return;
+    if (showSharePanel) {
+      setShowSharePanel(false);
+      return;
+    }
+    setShareTextValue(formatWarbandRosterText(activeWarband, lang));
+    setShareCopied(false);
+    setShareLinkCopied(false);
+    setShareLinkValue('');
+    setShowSharePanel(true);
+    try {
+      const { url } = await createShortWarbandLink(activeWarband);
+      setShareLinkValue(url);
+    } catch {
+      setShareLinkValue('');
+    }
   };
 
   const handleLocalImport = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -99,19 +219,35 @@ export const CloudSyncModal: React.FC<CloudSyncModalProps> = ({
     const reader = new FileReader();
     reader.onload = () => {
       try {
-        const parsed = parseDriveBackupPayload(JSON.parse(String(reader.result)));
+        const parsed = importWarbandsFromAnyText(String(reader.result ?? ''), file.name);
         if (parsed.warbands.length > 0) {
-          onImportWarbands(parsed.warbands, parsed.deleted);
+          const importedIds = new Set(parsed.warbands.map((w) => w.id));
+          const merged = [
+            ...parsed.warbands,
+            ...warbands.filter((w) => !importedIds.has(w.id) && !parsed.deleted?.[w.id]),
+          ];
+          onImportWarbands(merged, parsed.deleted);
+          setErrorMsg(null);
           setStatusMsg(
             es
-              ? `Importadas ${parsed.warbands.length} banda(s) desde JSON local.`
-              : `Imported ${parsed.warbands.length} warband(s) from local JSON.`
+              ? `Importadas ${parsed.warbands.length} banda(s) (${parsed.sourceLabel}).`
+              : `Imported ${parsed.warbands.length} warband(s) (${parsed.sourceLabel}).`
           );
         } else {
-          setErrorMsg(es ? 'El archivo JSON no contiene bandas.' : 'Invalid warbands JSON file.');
+          setErrorMsg(
+            es
+              ? 'El archivo no contiene bandas válidas.'
+              : 'No valid warbands found in this file.'
+          );
         }
-      } catch {
-        setErrorMsg(es ? 'No se pudo leer el archivo JSON.' : 'Could not parse JSON file.');
+      } catch (err) {
+        setErrorMsg(
+          err instanceof Error
+            ? err.message
+            : es
+            ? 'No se pudo leer el archivo.'
+            : 'Could not parse file.'
+        );
       }
     };
     reader.readAsText(file);
@@ -157,7 +293,11 @@ export const CloudSyncModal: React.FC<CloudSyncModalProps> = ({
   const isExport = mode === 'export';
   const isImport = mode === 'import';
   const modalTitle =
-    mode === 'sync'
+    mode === 'manage'
+      ? es
+        ? 'Gestionar, Exportar y Sincronizar'
+        : 'Manage, Export & Sync'
+      : mode === 'sync'
       ? es
         ? 'Sincronización y Copias de Seguridad'
         : 'Cloud Sync & Backups'
@@ -360,38 +500,225 @@ export const CloudSyncModal: React.FC<CloudSyncModalProps> = ({
           )}
         </section>
 
-        {/* Local Device */}
-        <section className="card-elevated">
-          <div className="row-wrap">
-            <HardDrive size={18} aria-hidden="true" />
-            <h3>{es ? 'Archivo Local (JSON)' : 'Local File (JSON)'}</h3>
-          </div>
-          <p className="small muted">
-            {es
-              ? 'También puedes descargar o cargar una copia manual en formato JSON.'
-              : 'You can also download or load a manual JSON backup file.'}
-          </p>
-          <div className="row-wrap">
-            {!isImport && (
+        {/* Export / Share */}
+        {!isImport && (
+          <section className="card-elevated">
+            <div className="row-wrap">
+              <Download size={18} aria-hidden="true" />
+              <h3>{es ? 'Guardar y Exportar' : 'Save & Export'}</h3>
+            </div>
+            <p className="small muted">
+              {es
+                ? 'Exporta tu banda en JSON (compatible con BDCkeep.com), Markdown, CSV, PDF o compártela mediante enlace.'
+                : 'Export your warband as JSON (BDCkeep.com compatible), Markdown, CSV, PDF, or share via link.'}
+            </p>
+            <div className="row-wrap">
+              {activeWarband && (
+                <>
+                  <button type="button" className="btn btn-primary" onClick={handleExportBdcKeep}>
+                    <FileCode size={15} aria-hidden="true" /> JSON (BDCkeep)
+                  </button>
+                  <button type="button" className="btn" onClick={handleExportMarkdown}>
+                    <FileText size={15} aria-hidden="true" /> Markdown (.md)
+                  </button>
+                  <button type="button" className="btn" onClick={handleExportCsv}>
+                    <FileSpreadsheet size={15} aria-hidden="true" /> CSV
+                  </button>
+                  <button type="button" className="btn" onClick={handleExportPdf}>
+                    <FileText size={15} aria-hidden="true" /> PDF
+                  </button>
+                  <button type="button" className="btn" onClick={handleOpenSharePanel}>
+                    <Share2 size={15} aria-hidden="true" />{' '}
+                    {es ? 'Compartir / Enlace' : 'Share / Link'}
+                  </button>
+                </>
+              )}
               <button type="button" className="btn" onClick={handleLocalExport}>
-                <Download size={15} aria-hidden="true" />{' '}
-                {es ? 'Descargar JSON' : 'Download JSON'}
+                <HardDrive size={15} aria-hidden="true" />{' '}
+                {es ? 'Backup JSON (Todas)' : 'JSON Backup (All)'}
               </button>
+            </div>
+
+            {showSharePanel && activeWarband && (
+              <div className="card stack" style={{ marginTop: '0.75rem' }}>
+                <div className="row-between">
+                  <strong className="small">
+                    <Link2 size={14} aria-hidden="true" style={{ verticalAlign: 'middle', marginRight: '0.3rem' }} />
+                    {es ? 'Enlace Web (para importar en otro dispositivo)' : 'Web Link (import on another device)'}
+                  </strong>
+                  {typeof navigator !== 'undefined' && typeof navigator.share === 'function' && (
+                    <button
+                      type="button"
+                      className="btn btn-sm btn-primary"
+                      onClick={async () => {
+                        try {
+                          await navigator.share({
+                            title: activeWarband.name,
+                            text: shareTextValue,
+                            url: shareLinkValue || undefined,
+                          });
+                        } catch {
+                          // User cancelled native share
+                        }
+                      }}
+                    >
+                      <Share2 size={14} aria-hidden="true" /> {es ? 'Enviar...' : 'Share...'}
+                    </button>
+                  )}
+                </div>
+                <div className="row-wrap" style={{ flexWrap: 'nowrap' }}>
+                  <input
+                    type="text"
+                    readOnly
+                    value={shareLinkValue || (es ? 'Generando enlace...' : 'Generating link...')}
+                    onFocus={(e) => e.currentTarget.select()}
+                    style={{ flex: 1, fontSize: '0.78rem' }}
+                  />
+                  <button
+                    type="button"
+                    className="btn btn-sm btn-primary"
+                    disabled={!shareLinkValue}
+                    onClick={async () => {
+                      if (!shareLinkValue) return;
+                      try {
+                        await navigator.clipboard.writeText(shareLinkValue);
+                        setShareLinkCopied(true);
+                        setTimeout(() => setShareLinkCopied(false), 2000);
+                      } catch {
+                        // Fallback ignored
+                      }
+                    }}
+                  >
+                    {shareLinkCopied ? (
+                      <>
+                        <Check size={14} aria-hidden="true" /> {es ? '¡Copiado!' : 'Copied!'}
+                      </>
+                    ) : (
+                      <>
+                        <Copy size={14} aria-hidden="true" /> {es ? 'Copiar enlace' : 'Copy Link'}
+                      </>
+                    )}
+                  </button>
+                </div>
+                <div className="row-between">
+                  <span className="small muted">
+                    {es ? 'Resumen en texto plano:' : 'Plain-text summary:'}
+                  </span>
+                  <button
+                    type="button"
+                    className="btn btn-sm"
+                    onClick={async () => {
+                      try {
+                        await navigator.clipboard.writeText(shareTextValue);
+                        setShareCopied(true);
+                        setTimeout(() => setShareCopied(false), 2000);
+                      } catch {
+                        // Fallback ignored
+                      }
+                    }}
+                  >
+                    {shareCopied ? (
+                      <>
+                        <Check size={14} aria-hidden="true" /> {es ? '¡Copiado!' : 'Copied!'}
+                      </>
+                    ) : (
+                      <>
+                        <Copy size={14} aria-hidden="true" /> {es ? 'Copiar texto' : 'Copy Text'}
+                      </>
+                    )}
+                  </button>
+                </div>
+                <textarea
+                  rows={7}
+                  value={shareTextValue}
+                  onChange={(e) => setShareTextValue(e.target.value)}
+                  style={{ fontFamily: 'monospace', fontSize: '0.78rem', lineHeight: 1.35 }}
+                />
+              </div>
             )}
-            {!isExport && (
-              <label className="btn" style={{ cursor: 'pointer' }}>
+          </section>
+        )}
+
+        {/* Import */}
+        {!isExport && (
+          <section className="card-elevated">
+            <div className="row-wrap">
+              <Upload size={18} aria-hidden="true" />
+              <h3>{es ? 'Importar Banda o Copia' : 'Import Warband or Backup'}</h3>
+            </div>
+            <p className="small muted">
+              {es
+                ? 'Compatible con JSON (BDCkeep.com y copias locales), Markdown (.md) y CSV (.csv).'
+                : 'Supports JSON (BDCkeep.com and local backups), Markdown (.md), and CSV (.csv).'}
+            </p>
+            <div className="row-wrap">
+              <label className="btn btn-primary" style={{ cursor: 'pointer' }}>
                 <Upload size={15} aria-hidden="true" />{' '}
-                {es ? 'Cargar JSON' : 'Choose JSON File'}
+                {es ? 'Seleccionar archivo (.json, .md, .csv)' : 'Choose File (.json, .md, .csv)'}
                 <input
                   type="file"
-                  accept="application/json"
+                  accept=".json,.md,.markdown,.csv,.txt,application/json,text/csv,text/markdown"
                   onChange={handleLocalImport}
                   style={{ display: 'none' }}
                 />
               </label>
+            </div>
+          </section>
+        )}
+
+        {/* Delete Warband */}
+        {activeWarband && canDelete && onDeleteActiveWarband && (
+          <section className="card-elevated card-danger">
+            <div className="row-wrap">
+              <Trash2 size={18} aria-hidden="true" />
+              <h3>{es ? 'Eliminar Banda Actual' : 'Delete Current Warband'}</h3>
+            </div>
+            {!confirmDelete ? (
+              <div className="row-between">
+                <span className="small muted">
+                  {es
+                    ? `Elimina permanentemente "${activeWarband.name}" de este dispositivo.`
+                    : `Permanently delete "${activeWarband.name}" from this device.`}
+                </span>
+                <button
+                  type="button"
+                  className="btn btn-danger"
+                  onClick={() => setConfirmDelete(true)}
+                >
+                  <Trash2 size={15} aria-hidden="true" /> {t('deleteWarband')}
+                </button>
+              </div>
+            ) : (
+              <div className="stack">
+                <p className="small">
+                  {es
+                    ? `¿Seguro que quieres eliminar permanentemente "${activeWarband.name}" y su historial de campaña?`
+                    : `Permanently delete "${activeWarband.name}" and its campaign history?`}
+                </p>
+                <div className="row-wrap">
+                  <button
+                    type="button"
+                    className="btn"
+                    onClick={() => setConfirmDelete(false)}
+                  >
+                    {t('cancel')}
+                  </button>
+                  <button
+                    type="button"
+                    className="btn btn-danger"
+                    onClick={() => {
+                      onDeleteActiveWarband(activeWarband.id);
+                      onClose();
+                    }}
+                  >
+                    <Trash2 size={15} aria-hidden="true" />{' '}
+                    {es ? 'Eliminar permanentemente' : 'Delete Permanently'}
+                  </button>
+                </div>
+              </div>
             )}
-          </div>
-        </section>
+          </section>
+        )}
       </div>
     </ModalDialog>
   );

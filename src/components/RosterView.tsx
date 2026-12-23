@@ -2,22 +2,16 @@ import React, { useMemo, useState } from 'react';
 import {
   AlertTriangle,
   Camera,
-  Check,
   CheckCircle2,
   Coins,
-  Copy,
   Crown,
   Dices,
-  Download,
   Edit3,
-  FileText,
-  Link2,
+  FolderCog,
   Plus,
-  Share2,
   Skull,
   Sparkles,
   Trash2,
-  Upload,
   UserPlus,
 } from 'lucide-react';
 import { FACTIONS, FIGHTER_TEMPLATES, ORIGINS, STRONGHOLDS } from '../data/factions';
@@ -25,9 +19,6 @@ import { ARMOURS, ITEMS, MELEE_WEAPONS, RANGED_WEAPONS, WEAPON_TRAITS } from '..
 import { SKILLS, SPELL_LORES } from '../data/spellsAndSkills';
 import { STASH_ITEM_DETAILS } from '../data/campaignAndScenarios';
 import { useI18n } from '../i18n';
-import { generateWarbandRosterPdf } from '../utils/rosterPdfExport';
-import { formatWarbandRosterText } from '../utils/rosterTextExport';
-import { createShortWarbandLink } from '../utils/warbandShareLink';
 import { generateAutomaticWarband } from '../utils/autoWarband';
 import { DicePromptModal, type DicePromptRequest } from './DicePromptModal';
 import { PhotoWarbandModal } from './PhotoWarbandModal';
@@ -58,10 +49,8 @@ interface RosterViewProps {
   activeWarband: Warband;
   onSelectWarband: (id: string) => void;
   onCreateWarband: (wb: Warband) => void;
-  onDeleteWarband: (id: string) => void;
   onUpdateWarband: (updater: (wb: Warband) => Warband) => void;
-  onOpenExport: () => void;
-  onOpenImport: () => void;
+  onOpenManage: () => void;
   onInspectRule: (rule: InspectedRule) => void;
 }
 
@@ -72,10 +61,8 @@ export const RosterView: React.FC<RosterViewProps> = ({
   activeWarband,
   onSelectWarband,
   onCreateWarband,
-  onDeleteWarband,
   onUpdateWarband,
-  onOpenExport,
-  onOpenImport,
+  onOpenManage,
   onInspectRule,
 }) => {
   const { lang, t, loc, locTrait } = useI18n();
@@ -88,13 +75,7 @@ export const RosterView: React.FC<RosterViewProps> = ({
   const [renameValue, setRenameValue] = useState('');
   const [showStashModal, setShowStashModal] = useState(false);
   const [confirmDeleteFighter, setConfirmDeleteFighter] = useState<OwnedFighter | null>(null);
-  const [confirmDeleteWarband, setConfirmDeleteWarband] = useState(false);
-  const [showShareModal, setShowShareModal] = useState(false);
   const [showPhotoModal, setShowPhotoModal] = useState(false);
-  const [shareTextValue, setShareTextValue] = useState('');
-  const [shareCopied, setShareCopied] = useState(false);
-  const [shareLinkValue, setShareLinkValue] = useState('');
-  const [shareLinkCopied, setShareLinkCopied] = useState(false);
   const [dicePrompt, setDicePrompt] = useState<DicePromptRequest | null>(null);
 
   const [newName, setNewName] = useState('');
@@ -307,74 +288,16 @@ export const RosterView: React.FC<RosterViewProps> = ({
             <button
               type="button"
               className="btn"
-              onClick={async () => {
-                setShareTextValue(formatWarbandRosterText(activeWarband, lang));
-                setShareCopied(false);
-                setShareLinkCopied(false);
-                setShareLinkValue('');
-                setShowShareModal(true);
-                try {
-                  const { url } = await createShortWarbandLink(activeWarband);
-                  setShareLinkValue(url);
-                } catch {
-                  setShareLinkValue('');
-                }
-              }}
-              title={t('shareText')}
-              aria-label={t('shareText')}
+              onClick={onOpenManage}
+              title={
+                lang === 'es'
+                  ? 'Guardar, exportar, importar, Drive o borrar'
+                  : 'Save, export, import, Drive or delete'
+              }
             >
-              <Share2 size={16} aria-hidden="true" />
+              <FolderCog size={16} aria-hidden="true" />{' '}
+              {lang === 'es' ? 'Archivo y Nube' : 'Manage & Sync'}
             </button>
-            <button
-              type="button"
-              className="btn"
-              onClick={async () => {
-                const bytes = await generateWarbandRosterPdf(activeWarband, lang);
-                const blob = new Blob([bytes.buffer as ArrayBuffer], { type: 'application/pdf' });
-                const url = URL.createObjectURL(blob);
-                const a = document.createElement('a');
-                const safeName = (activeWarband.name || 'warband')
-                  .toLowerCase()
-                  .replace(/[^a-z0-9]+/gi, '-')
-                  .replace(/^-|-$/g, '');
-                a.href = url;
-                a.download = `${safeName || 'warband'}-roster-${lang}.pdf`;
-                a.click();
-                setTimeout(() => URL.revokeObjectURL(url), 1000);
-              }}
-              title={t('exportPdf')}
-              aria-label={t('exportPdf')}
-            >
-              <FileText size={16} aria-hidden="true" /> PDF
-            </button>
-            <button
-              type="button"
-              className="btn"
-              onClick={onOpenExport}
-              title={t('exportJson')}
-              aria-label={t('exportJson')}
-            >
-              <Download size={16} aria-hidden="true" />
-            </button>
-            <button
-              type="button"
-              className="btn"
-              onClick={onOpenImport}
-              title={t('importJson')}
-              aria-label={t('importJson')}
-            >
-              <Upload size={16} aria-hidden="true" />
-            </button>
-            {warbands.length > 1 && (
-              <button
-                type="button"
-                className="btn btn-danger"
-                onClick={() => setConfirmDeleteWarband(true)}
-                aria-label={t('deleteWarband')}
-              >
-                <Trash2 size={16} aria-hidden="true" />
-              </button>
-            )}
           </div>
         </div>
 
@@ -1279,40 +1202,6 @@ export const RosterView: React.FC<RosterViewProps> = ({
         </p>
       </ModalDialog>
 
-      {/* Confirm Delete Warband */}
-      <ModalDialog
-        open={confirmDeleteWarband}
-        onClose={() => setConfirmDeleteWarband(false)}
-        title="Delete Warband?"
-        footer={
-          <>
-            <button
-              type="button"
-              className="btn"
-              onClick={() => setConfirmDeleteWarband(false)}
-              autoFocus
-            >
-              Cancel
-            </button>
-            <button
-              type="button"
-              className="btn btn-danger"
-              onClick={() => {
-                onDeleteWarband(activeWarband.id);
-                setConfirmDeleteWarband(false);
-              }}
-            >
-              Delete Permanently
-            </button>
-          </>
-        }
-      >
-        <p>
-          This will permanently delete <strong>{activeWarband.name}</strong> and its campaign
-          history.
-        </p>
-      </ModalDialog>
-
       {/* Rename Warband Modal */}
       <ModalDialog
         open={showRenameModal}
@@ -1364,123 +1253,6 @@ export const RosterView: React.FC<RosterViewProps> = ({
               <Dices size={16} aria-hidden="true" />
             </button>
           </div>
-        </div>
-      </ModalDialog>
-
-      {/* Share Warband Modal (Web Link & Text) */}
-      <ModalDialog
-        open={showShareModal}
-        onClose={() => setShowShareModal(false)}
-        title={lang === 'es' ? 'Compartir Banda' : 'Share Warband'}
-        footer={
-          <div className="row-between" style={{ width: '100%' }}>
-            <div className="row-wrap">
-              {typeof navigator !== 'undefined' && typeof navigator.share === 'function' && (
-                <button
-                  type="button"
-                  className="btn btn-primary"
-                  onClick={async () => {
-                    try {
-                      await navigator.share({
-                        title: activeWarband.name,
-                        text: shareTextValue,
-                        url: shareLinkValue || undefined,
-                      });
-                    } catch {
-                      // User cancelled native share
-                    }
-                  }}
-                >
-                  <Share2 size={15} aria-hidden="true" /> {lang === 'es' ? 'Enviar...' : 'Share...'}
-                </button>
-              )}
-            </div>
-            <div className="row-wrap">
-              <button
-                type="button"
-                className="btn btn-primary"
-                onClick={async () => {
-                  try {
-                    await navigator.clipboard.writeText(shareTextValue);
-                    setShareCopied(true);
-                    setTimeout(() => setShareCopied(false), 2000);
-                  } catch {
-                    // Fallback ignored
-                  }
-                }}
-              >
-                {shareCopied ? (
-                  <>
-                    <Check size={15} aria-hidden="true" /> {lang === 'es' ? '¡Copiado!' : 'Copied!'}
-                  </>
-                ) : (
-                  <>
-                    <Copy size={15} aria-hidden="true" /> {lang === 'es' ? 'Copiar texto' : 'Copy Text'}
-                  </>
-                )}
-              </button>
-              <button type="button" className="btn" onClick={() => setShowShareModal(false)}>
-                {t('close')}
-              </button>
-            </div>
-          </div>
-        }
-      >
-        <div className="stack">
-          <div className="card-elevated stack">
-            <div className="row-between">
-              <strong className="small">
-                <Link2 size={14} aria-hidden="true" style={{ verticalAlign: 'middle', marginRight: '0.3rem' }} />
-                {lang === 'es' ? 'Enlace Web (para importar en otro dispositivo)' : 'Web Link (import on another device)'}
-              </strong>
-            </div>
-            <div className="row-wrap" style={{ flexWrap: 'nowrap' }}>
-              <input
-                type="text"
-                readOnly
-                value={shareLinkValue || (lang === 'es' ? 'Generando enlace...' : 'Generating link...')}
-                onFocus={(e) => e.currentTarget.select()}
-                style={{ flex: 1, fontSize: '0.78rem' }}
-              />
-              <button
-                type="button"
-                className="btn btn-sm btn-primary"
-                disabled={!shareLinkValue}
-                onClick={async () => {
-                  if (!shareLinkValue) return;
-                  try {
-                    await navigator.clipboard.writeText(shareLinkValue);
-                    setShareLinkCopied(true);
-                    setTimeout(() => setShareLinkCopied(false), 2000);
-                  } catch {
-                    // Fallback ignored
-                  }
-                }}
-              >
-                {shareLinkCopied ? (
-                  <>
-                    <Check size={14} aria-hidden="true" /> {lang === 'es' ? '¡Copiado!' : 'Copied!'}
-                  </>
-                ) : (
-                  <>
-                    <Copy size={14} aria-hidden="true" /> {lang === 'es' ? 'Copiar enlace' : 'Copy Link'}
-                  </>
-                )}
-              </button>
-            </div>
-          </div>
-
-          <p className="small muted">
-            {lang === 'es'
-              ? 'O copia el resumen en texto plano para enviarlo por mensaje:'
-              : 'Or copy the plain-text summary to send via message:'}
-          </p>
-          <textarea
-            rows={11}
-            value={shareTextValue}
-            onChange={(e) => setShareTextValue(e.target.value)}
-            style={{ fontFamily: 'monospace', fontSize: '0.8rem', lineHeight: 1.4 }}
-          />
         </div>
       </ModalDialog>
 

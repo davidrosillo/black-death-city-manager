@@ -404,22 +404,8 @@ export const App: React.FC = () => {
                 activeWarbandId: wb.id,
               }))
             }
-            onDeleteWarband={(id) =>
-              setAppState((prev) => {
-                const remaining = prev.warbands.filter((w) => w.id !== id);
-                return {
-                  warbands: remaining,
-                  activeWarbandId: remaining[0]?.id ?? null,
-                  deletedWarbands: {
-                    ...(prev.deletedWarbands || {}),
-                    [id]: new Date().toISOString(),
-                  },
-                };
-              })
-            }
             onUpdateWarband={updateActiveWarband}
-            onOpenExport={() => setTransferMode('export')}
-            onOpenImport={() => setTransferMode('import')}
+            onOpenManage={() => setTransferMode('manage')}
             onInspectRule={setInspectedRule}
           />
         )}
@@ -518,6 +504,21 @@ export const App: React.FC = () => {
         mode={transferMode}
         onClose={() => setTransferMode(null)}
         warbands={appState.warbands}
+        activeWarband={activeWarband}
+        canDelete={appState.warbands.length > 1}
+        onDeleteActiveWarband={(id) =>
+          setAppState((prev) => {
+            const remaining = prev.warbands.filter((w) => w.id !== id);
+            return {
+              warbands: remaining,
+              activeWarbandId: remaining[0]?.id ?? null,
+              deletedWarbands: {
+                ...(prev.deletedWarbands || {}),
+                [id]: new Date().toISOString(),
+              },
+            };
+          })
+        }
         deletedWarbands={appState.deletedWarbands}
         syncStatus={syncStatus}
         lastSyncAt={lastSyncAt}
